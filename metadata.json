@@ -1,0 +1,6 @@
+{
+  "name": "Noor-e-Hikmah - Islamic Stories",
+  "description": "Serene Islamic Stories & Moral Tales reader and publisher for mobile web and Android APK with Cloudflare Worker & KV backend.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
