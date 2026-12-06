@@ -247,21 +247,29 @@ function MainApp() {
   const loadSawalJawab = async () => {
     setLoadingSawal(true);
     setSawalError(null);
-    try {
-      const res = await fetch('/islamic-sawal-jawab-1.json', { cache: 'no-store' });
-      if (!res.ok) throw new Error('JSON file not found');
-      const data = await res.json();
-      if (Array.isArray(data)) {
-        setSawalList(data);
-      } else {
-        throw new Error('Invalid JSON format');
+
+    const urls = [
+      '/islamic-sawal-jawab-1.json',
+      'https://raw.githubusercontent.com/raniparween908070-tech/Noor-e-Islam/main/public/islamic-sawal-jawab-1.json'
+    ];
+
+    for (const url of urls) {
+      try {
+        const res = await fetch(url, { cache: 'no-store' });
+        if (!res.ok) continue;
+        const data = await res.json();
+        if (Array.isArray(data) && data.length > 0) {
+          setSawalList(data);
+          setLoadingSawal(false);
+          return;
+        }
+      } catch {
+        // Try next URL
       }
-    } catch (err) {
-      console.warn('Could not load islamic-sawal-jawab-1.json:', err);
-      setSawalError('Could not load /islamic-sawal-jawab-1.json. Make sure the file is in public/ folder.');
-    } finally {
-      setLoadingSawal(false);
     }
+
+    setSawalError('Could not load islamic-sawal-jawab-1.json from local or GitHub.');
+    setLoadingSawal(false);
   };
 
   const fetchBootstrapData = async () => {
@@ -314,7 +322,6 @@ function MainApp() {
     if (!id) return;
     setLoadingStory(true);
 
-    // 1. Check cached full story in localStorage
     try {
       const cached = localStorage.getItem(`noor_story_${id}`);
       if (cached) {
@@ -327,7 +334,6 @@ function MainApp() {
       }
     } catch {}
 
-    // 2. Try backend API
     try {
       const endpoint = backendUrl ? `${backendUrl}/api/story/${id}` : `/api/story/${id}`;
       const res = await fetch(endpoint);
@@ -352,7 +358,6 @@ function MainApp() {
       }
     } catch {}
 
-    // 3. Fallback to built-in default full story or summary from list
     if (DEFAULT_STORIES_FULL[id]) {
       openStoryObject(DEFAULT_STORIES_FULL[id]);
       setLoadingStory(false);
