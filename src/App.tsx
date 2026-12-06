@@ -44,50 +44,9 @@ interface LegalPages {
 
 const CATEGORIES = ['All', 'Prophets', 'Sahaba', 'Moral Hikmah', 'Islamic History', 'Akhlaq'];
 
-const DEFAULT_STORIES: StorySummary[] = [
-  {
-    id: 'patience-of-ayub',
-    title: 'The Unwavering Patience of Prophet Ayyub (Job)',
-    category: 'Prophets',
-    excerpt: 'An inspiring account of profound trials, immense physical suffering, and absolute steadfast trust in Allahs divine mercy.',
-    readTime: '7 min read',
-    publishedAt: '2026-01-15',
-    status: 'published'
-  },
-  {
-    id: 'abu-bakr-generosity',
-    title: 'Abu Bakr As-Siddiq and the Midnight Charity',
-    category: 'Sahaba',
-    excerpt: 'How the truthful companion secretly tended to the blind and elderly widow under the cover of night, teaching us true sincerity.',
-    readTime: '6 min read',
-    publishedAt: '2026-01-18',
-    status: 'published'
-  },
-  {
-    id: 'power-of-ikhlas',
-    title: 'The Merchant and the Hidden Sincerity',
-    category: 'Moral Hikmah',
-    excerpt: 'A timeless parable about intention (Niyyah), purity of heart, and why deeds are judged solely by what is inside the chest.',
-    readTime: '5 min read',
-    publishedAt: '2026-01-20',
-    status: 'published'
-  }
-];
+const DEFAULT_STORIES: StorySummary[] = [];
 
-const DEFAULT_STORIES_FULL: Record<string, StoryFull> = {
-  'patience-of-ayub': {
-    ...DEFAULT_STORIES[0],
-    content: `Prophet Ayyub (peace be upon him) was blessed with abundant wealth, a large family, and good health. Yet when severe trials tested him, his tongue never uttered a word of complaint against his Creator.\n\nDay after day, year after year, he endured hardship with quiet dignity and unshakeable reliance on Allah. Even when close companions wondered why such trials befell a righteous servant, Ayyub remained gentle, thankful for the blessings that remained, and constant in remembrance.\n\nFinally, turning humbly to his Lord, he called out with sincere supplication, acknowledging his affliction and praising Allah as the Most Merciful of all who show mercy. Allah answered his call, removed his distress, restored his health and family, and made his patience an eternal example for believers across generations.\n\nThe story reminds us that trials are not a sign of abandonment; rather, steadfastness in hardship purifies the heart and brings us closer to the boundless mercy of Allah.`
-  },
-  'abu-bakr-generosity': {
-    ...DEFAULT_STORIES[1],
-    content: `In the quiet hours of late night, when most of Madinah was fast asleep, Abu Bakr As-Siddiq (may Allah be pleased with him) would slip out quietly toward the outskirts of the city.\n\nThere lived an elderly, blind woman who had no one to manage her daily chores or prepare her food. Every night, someone visited her home, swept the floor, prepared provisions, and left before dawn without speaking a word.\n\nAfter Abu Bakr became Caliph, Umar ibn Al-Khattab (may Allah be pleased with him) decided to visit the woman to see what good deed he might do for her. When Umar arrived, he found the chores already completed and asked who came each night. The woman replied that she did not know, only that a kind person came regularly.\n\nUmar wept upon realizing that the Caliph himself had been serving her in secret while carrying the heavy burdens of state. True generosity seeks neither applause nor recognition—only the pleasure of Allah.`
-  },
-  'power-of-ikhlas': {
-    ...DEFAULT_STORIES[2],
-    content: `In a bustling marketplace lived a modest trader known for honest weights and fair dealings. Unlike wealthier merchants who donated large sums publicly at gatherings, he gave quietly whenever he saw a family in need.\n\nOne day, a young student asked him why he never announced his charity or sought recognition in the community. The merchant smiled gently and said, "A seed planted beneath the soil grows quietly out of sight, while a seed left on a stone is blown away by the wind."\n\nHe explained that actions done for Allah carry weight in the Hereafter regardless of how small they appear to people, whereas deeds done for praise lose their inner light.\n\nPurifying our intention before every act of worship, kindness, or service is the foundation upon which every meaningful deed stands.`
-  }
-};
+const DEFAULT_STORIES_FULL: Record<string, StoryFull> = {};
 
 const DEFAULT_LEGAL_PAGES: LegalPages = {
   'about-us': {
@@ -238,12 +197,12 @@ export default function App() {
       const stored = localStorage.getItem('islamic_local_stories');
       if (stored) {
         const parsed: StoryFull[] = JSON.parse(stored);
-        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+        if (Array.isArray(parsed)) return parsed;
       }
     } catch {
       // ignore
     }
-    return Object.values(DEFAULT_STORIES_FULL);
+    return [];
   };
 
   const saveLocalFallbackStories = (list: StoryFull[]) => {
@@ -375,7 +334,7 @@ export default function App() {
       setCurrentStory(data.story);
     } catch {
       const localList = loadLocalFallbackStories();
-      const found = localList.find((s) => s.id === id) || DEFAULT_STORIES_FULL[id] || null;
+      const found = localList.find((s) => s.id === id) || null;
       setCurrentStory(found);
     } finally {
       setLoadingStory(false);
