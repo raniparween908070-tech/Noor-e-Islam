@@ -149,19 +149,16 @@ export default function AppWrapper() {
 }
 
 function MainApp() {
-  // Navigation & View States
   const [activeTab, setActiveTab] = useState<'home' | 'sawal' | 'bookmarks' | 'reader' | 'legal' | 'apk'>('home');
   const [selectedCategory, setSelectedCategory] = useState('All');
   const [searchQuery, setSearchQuery] = useState('');
 
-  // Sawal Jawab States
   const [sawalList, setSawalList] = useState<SawalJawabItem[]>([]);
   const [loadingSawal, setLoadingSawal] = useState(false);
   const [sawalError, setSawalError] = useState<string | null>(null);
   const [sawalSearch, setSawalSearch] = useState('');
   const [selectedSawal, setSelectedSawal] = useState<SawalJawabItem | null>(null);
 
-  // Data States with safe defaults
   const [stories, setStories] = useState<StorySummary[]>(() => {
     try {
       const cached = localStorage.getItem('noor_stories_cache');
@@ -198,7 +195,6 @@ function MainApp() {
     return [];
   });
 
-  // Backend & Admin Config
   const [backendUrl, setBackendUrl] = useState(() => {
     try { return localStorage.getItem('noor_backend_url') || ''; } catch { return ''; }
   });
@@ -212,11 +208,9 @@ function MainApp() {
 
   const [adminAllStories, setAdminAllStories] = useState<StorySummary[]>(DEFAULT_STORIES);
 
-  // Reader Customization
   const [fontSize, setFontSize] = useState<'sm' | 'md' | 'lg' | 'xl'>('lg');
   const [readingTheme, setReadingTheme] = useState<'light' | 'sepia' | 'dark'>('sepia');
 
-  // Admin Form States
   const [editStoryId, setEditStoryId] = useState<string | null>(null);
   const [formTitle, setFormTitle] = useState('');
   const [formCategory, setFormCategory] = useState('Prophets');
@@ -660,7 +654,6 @@ function MainApp() {
   return (
     <div className={`min-h-screen flex flex-col font-sans ${readingTheme === 'dark' ? 'bg-[#0b0f19] text-slate-100' : 'bg-[#f8fafc] text-slate-900'}`}>
 
-      {/* Toast Notification */}
       {statusMessage && (
         <div className="fixed top-5 right-5 z-50 flex items-center gap-2 px-4 py-3 rounded-xl shadow-xl text-white font-medium bg-emerald-600">
           {statusMessage.type === 'success' ? <CheckCircle2 className="w-5 h-5" /> : <AlertCircle className="w-5 h-5" />}
@@ -668,7 +661,6 @@ function MainApp() {
         </div>
       )}
 
-      {/* Top Header */}
       <header className="sticky top-0 z-40 backdrop-blur-md bg-emerald-900/95 text-white shadow-md">
         <div className="max-w-4xl mx-auto px-4 py-3 flex items-center justify-between gap-2">
           <div className="flex items-center gap-3 cursor-pointer" onClick={() => setActiveTab('home')}>
@@ -713,14 +705,10 @@ function MainApp() {
         </div>
       </header>
 
-      {/* Main Content */}
       <main className="flex-1 max-w-4xl w-full mx-auto px-4 py-6">
 
-        {/* VIEW 1: HOME */}
         {activeTab === 'home' && (
           <div className="space-y-6">
-
-            {/* Hero Banner */}
             <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-emerald-800 via-emerald-700 to-teal-800 text-white p-6 md:p-8 shadow-xl">
               <div className="relative z-10 max-w-xl">
                 <span className="inline-block px-3 py-1 rounded-full bg-emerald-600/60 text-emerald-100 text-xs font-medium tracking-wide mb-3 backdrop-blur-sm border border-emerald-400/30">
@@ -751,7 +739,6 @@ function MainApp() {
               </div>
             </div>
 
-            {/* Search and Category Filter */}
             <div className="space-y-4">
               <div className="relative">
                 <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-400" />
@@ -783,7 +770,6 @@ function MainApp() {
               </div>
             </div>
 
-            {/* Story Feed Grid */}
             <div className="grid gap-4 md:grid-cols-2">
               {filteredStories.length === 0 ? (
                 <div className="col-span-full py-16 text-center text-slate-400">
@@ -844,7 +830,6 @@ function MainApp() {
           </div>
         )}
 
-        {/* VIEW: SAWAL JAWAB (1–250) */}
         {activeTab === 'sawal' && (
           <div className="space-y-6">
             <div className="flex flex-wrap items-center justify-between gap-3">
@@ -955,7 +940,6 @@ function MainApp() {
           </div>
         )}
 
-        {/* VIEW 2: BOOKMARKS */}
         {activeTab === 'bookmarks' && (
           <div className="space-y-6">
             <div className="flex items-center justify-between">
@@ -1012,7 +996,6 @@ function MainApp() {
           </div>
         )}
 
-        {/* VIEW 3: FULL SCREEN STORY READER */}
         {activeTab === 'reader' && currentStory && (
           <div className="space-y-6">
             <div className={`sticky top-16 z-30 p-3 rounded-2xl shadow-lg border backdrop-blur-md flex flex-wrap items-center justify-between gap-3 ${
@@ -1141,7 +1124,6 @@ function MainApp() {
           </div>
         )}
 
-        {/* VIEW 4: LEGAL PAGES */}
         {activeTab === 'legal' && activeLegalKey && legalPages && legalPages[activeLegalKey] && (
           <div className="max-w-2xl mx-auto space-y-6 py-4">
             <button
@@ -1163,7 +1145,6 @@ function MainApp() {
           </div>
         )}
 
-        {/* VIEW 5: APK GUIDE */}
         {activeTab === 'apk' && (
           <div className="max-w-3xl mx-auto space-y-6 py-4">
             <button
@@ -1195,7 +1176,6 @@ function MainApp() {
 
       </main>
 
-      {/* ADMIN LOGIN MODAL */}
       {showAdminLoginModal && (
         <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
           <div className={`w-full max-w-md rounded-3xl p-6 shadow-2xl border ${readingTheme === 'dark' ? 'bg-slate-900 border-slate-800 text-white' : 'bg-white border-slate-200 text-slate-900'}`}>
@@ -1240,7 +1220,6 @@ function MainApp() {
         </div>
       )}
 
-      {/* ADMIN DASHBOARD MODAL */}
       {isAdminLoggedIn && (
         <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-md flex items-center justify-center p-2 sm:p-6 overflow-y-auto">
           <div className={`w-full max-w-4xl max-h-[90vh] rounded-3xl shadow-2xl border flex flex-col overflow-hidden ${
@@ -1483,7 +1462,6 @@ function MainApp() {
         </div>
       )}
 
-      {/* FOOTER */}
       <footer className={`mt-auto border-t py-8 px-4 ${readingTheme === 'dark' ? 'bg-slate-950 border-slate-800 text-slate-400' : 'bg-slate-100 border-slate-200 text-slate-600'}`}>
         <div className="max-w-4xl mx-auto flex flex-col md:flex-row items-center justify-between gap-4 text-center md:text-left">
           <div>
