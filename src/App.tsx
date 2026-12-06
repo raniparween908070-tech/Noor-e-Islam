@@ -4,11 +4,10 @@
  */
 
 import React, { useState, useEffect, useRef } from 'react';
-import { 
-  BookOpen, Search, Bookmark, BookmarkCheck, Share2, Sun, Moon, 
-  Shield, Settings, Plus, Trash2, Edit3, Save, X, Menu, 
-  ArrowLeft, FileText, CheckCircle2, AlertCircle, Sparkles, 
-  Smartphone, ExternalLink, LogOut, Clock, Calendar, ChevronRight, Upload, RefreshCw
+import {
+  BookOpen, Search, Bookmark, BookmarkCheck, Share2, Sun, Moon,
+  Shield, Edit3, Save, X, ArrowLeft, CheckCircle2, AlertCircle,
+  Smartphone, LogOut, Clock, Calendar, ChevronRight, Upload, RefreshCw, HelpCircle
 } from 'lucide-react';
 
 interface StorySummary {
@@ -26,6 +25,15 @@ interface StoryFull extends StorySummary {
   wordCount?: number;
 }
 
+interface SawalJawabItem {
+  id: number;
+  category: string;
+  reference: string;
+  question: string;
+  answer: string;
+  samajh_urdu?: string;
+}
+
 interface LegalPages {
   [key: string]: {
     title: string;
@@ -35,12 +43,50 @@ interface LegalPages {
 
 const CATEGORIES = ['All', 'Prophets', 'Sahaba', 'Moral Hikmah', 'Islamic History', 'Akhlaq'];
 
-// Fallback default data
 const DEFAULT_STORIES: StorySummary[] = [
-  { id: 'patience-of-ayub', title: 'The Unwavering Patience of Prophet Ayyub (Job)', category: 'Prophets', excerpt: 'An inspiring account of profound trials, immense physical suffering, and absolute steadfast trust in Allahs divine mercy.', readTime: '7 min read', publishedAt: '2026-01-15', status: 'published' },
-  { id: 'abu-bakr-generosity', title: 'Abu Bakr As-Siddiq and the Midnight Charity', category: 'Sahaba', excerpt: 'How the truthful companion secretly tended to the blind and elderly widow under the cover of night, teaching us true sincerity.', readTime: '6 min read', publishedAt: '2026-01-18', status: 'published' },
-  { id: 'power-of-ikhlas', title: 'The Merchant and the Hidden Sincerity', category: 'Moral Hikmah', excerpt: 'A timeless parable about intention (Niyyah), purity of heart, and why deeds are judged solely by what is inside the chest.', readTime: '5 min read', publishedAt: '2026-01-20', status: 'published' }
+  {
+    id: 'patience-of-ayub',
+    title: 'The Unwavering Patience of Prophet Ayyub (Job)',
+    category: 'Prophets',
+    excerpt: 'An inspiring account of profound trials, immense physical suffering, and absolute steadfast trust in Allahs divine mercy.',
+    readTime: '7 min read',
+    publishedAt: '2026-01-15',
+    status: 'published'
+  },
+  {
+    id: 'abu-bakr-generosity',
+    title: 'Abu Bakr As-Siddiq and the Midnight Charity',
+    category: 'Sahaba',
+    excerpt: 'How the truthful companion secretly tended to the blind and elderly widow under the cover of night, teaching us true sincerity.',
+    readTime: '6 min read',
+    publishedAt: '2026-01-18',
+    status: 'published'
+  },
+  {
+    id: 'power-of-ikhlas',
+    title: 'The Merchant and the Hidden Sincerity',
+    category: 'Moral Hikmah',
+    excerpt: 'A timeless parable about intention (Niyyah), purity of heart, and why deeds are judged solely by what is inside the chest.',
+    readTime: '5 min read',
+    publishedAt: '2026-01-20',
+    status: 'published'
+  }
 ];
+
+const DEFAULT_STORIES_FULL: Record<string, StoryFull> = {
+  'patience-of-ayub': {
+    ...DEFAULT_STORIES[0],
+    content: `Prophet Ayyub (peace be upon him) was blessed with abundant wealth, a large family, and good health. Yet when severe trials tested him, he remained steadfast in gratitude and remembrance of Allah.\n\n### Steadfastness in Trial\n\nEven when hardship lingered, he did not speak ill of his Lord. Instead, he turned to Allah in sincere supplication, trusting completely in divine wisdom and mercy.\n\n### The Lesson of Sabr\n\nTrue patience is not merely enduring pain silently; it is keeping hope alive in Allah's promise while remaining upright in character.`
+  },
+  'abu-bakr-generosity': {
+    ...DEFAULT_STORIES[1],
+    content: `Abu Bakr As-Siddiq (may Allah be pleased with him) was known for quiet, selfless generosity that sought no praise from people.\n\n### Quiet Service\n\nUnder the cover of night, he cared for those in need without drawing attention to himself, ensuring their dignity was preserved.\n\n### True Sincerity\n\nGood deeds carried out privately often carry the deepest sincerity and lasting reward.`
+  },
+  'power-of-ikhlas': {
+    ...DEFAULT_STORIES[2],
+    content: `In a bustling marketplace, two traders sold similar goods, yet the true value of their work lay in the purity of their intention (Niyyah).\n\n### Guarding the Heart\n\nA deed done to please Allah brings peace to the heart, whereas actions driven by pride or show lose their inner light.\n\n### Conclusion\n\nAlways examine the intention behind every action before and after doing it.`
+  }
+};
 
 const DEFAULT_PAGES: LegalPages = {
   about: { title: 'About Noor-e-Hikmah', content: 'Noor-e-Hikmah (Light of Wisdom) is a dedicated digital sanctuary for authentic Islamic stories and moral tales.' },
@@ -50,7 +96,6 @@ const DEFAULT_PAGES: LegalPages = {
   terms: { title: 'Terms and Conditions', content: 'For personal and spiritual growth.' }
 };
 
-// React Error Boundary Component
 class ErrorBoundary extends React.Component<{ children: React.ReactNode }, { hasError: boolean; error: Error | null }> {
   constructor(props: { children: React.ReactNode }) {
     super(props);
@@ -105,24 +150,31 @@ export default function AppWrapper() {
 
 function MainApp() {
   // Navigation & View States
-  const [activeTab, setActiveTab] = useState<'home' | 'bookmarks' | 'reader' | 'legal' | 'apk'>('home');
+  const [activeTab, setActiveTab] = useState<'home' | 'sawal' | 'bookmarks' | 'reader' | 'legal' | 'apk'>('home');
   const [selectedCategory, setSelectedCategory] = useState('All');
   const [searchQuery, setSearchQuery] = useState('');
-  
+
+  // Sawal Jawab States
+  const [sawalList, setSawalList] = useState<SawalJawabItem[]>([]);
+  const [loadingSawal, setLoadingSawal] = useState(false);
+  const [sawalError, setSawalError] = useState<string | null>(null);
+  const [sawalSearch, setSawalSearch] = useState('');
+  const [selectedSawal, setSelectedSawal] = useState<SawalJawabItem | null>(null);
+
   // Data States with safe defaults
   const [stories, setStories] = useState<StorySummary[]>(() => {
     try {
       const cached = localStorage.getItem('noor_stories_cache');
       if (cached) {
         const parsed = JSON.parse(cached);
-        if (Array.isArray(parsed)) return parsed;
+        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
       }
     } catch {}
     return DEFAULT_STORIES;
   });
 
   const [currentStory, setCurrentStory] = useState<StoryFull | null>(null);
-  const [loadingStory, setLoadingStory] = useState(false);
+  const [, setLoadingStory] = useState(false);
   const [legalPages, setLegalPages] = useState<LegalPages>(() => {
     try {
       const cached = localStorage.getItem('noor_pages_cache');
@@ -145,7 +197,7 @@ function MainApp() {
     } catch {}
     return [];
   });
-  
+
   // Backend & Admin Config
   const [backendUrl, setBackendUrl] = useState(() => {
     try { return localStorage.getItem('noor_backend_url') || ''; } catch { return ''; }
@@ -157,13 +209,13 @@ function MainApp() {
   const [showAdminLoginModal, setShowAdminLoginModal] = useState(false);
   const [adminLoginInput, setAdminLoginInput] = useState('');
   const [adminActiveTab, setAdminActiveTab] = useState<'stories' | 'pages' | 'config'>('stories');
-  
+
   const [adminAllStories, setAdminAllStories] = useState<StorySummary[]>(DEFAULT_STORIES);
 
   // Reader Customization
   const [fontSize, setFontSize] = useState<'sm' | 'md' | 'lg' | 'xl'>('lg');
   const [readingTheme, setReadingTheme] = useState<'light' | 'sepia' | 'dark'>('sepia');
-  
+
   // Admin Form States
   const [editStoryId, setEditStoryId] = useState<string | null>(null);
   const [formTitle, setFormTitle] = useState('');
@@ -176,7 +228,6 @@ function MainApp() {
 
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  // Load initial data on mount or backendUrl change
   useEffect(() => {
     fetchBootstrapData();
   }, [backendUrl]);
@@ -187,14 +238,40 @@ function MainApp() {
     }
   }, [isAdminLoggedIn]);
 
+  useEffect(() => {
+    if (activeTab === 'sawal' && sawalList.length === 0 && !loadingSawal) {
+      loadSawalJawab();
+    }
+  }, [activeTab]);
+
+  const loadSawalJawab = async () => {
+    setLoadingSawal(true);
+    setSawalError(null);
+    try {
+      const res = await fetch('/islamic-sawal-jawab-1.json', { cache: 'no-store' });
+      if (!res.ok) throw new Error('JSON file not found');
+      const data = await res.json();
+      if (Array.isArray(data)) {
+        setSawalList(data);
+      } else {
+        throw new Error('Invalid JSON format');
+      }
+    } catch (err) {
+      console.warn('Could not load islamic-sawal-jawab-1.json:', err);
+      setSawalError('Could not load /islamic-sawal-jawab-1.json. Make sure the file is in public/ folder.');
+    } finally {
+      setLoadingSawal(false);
+    }
+  };
+
   const fetchBootstrapData = async () => {
     try {
       const endpoint = backendUrl ? `${backendUrl}/api/bootstrap` : '/api/bootstrap';
       const res = await fetch(endpoint);
       if (!res.ok) throw new Error('Failed to fetch from server');
       const data = await res.json();
-      
-      const fetchedStories = Array.isArray(data?.stories) ? data.stories : DEFAULT_STORIES;
+
+      const fetchedStories = Array.isArray(data?.stories) && data.stories.length > 0 ? data.stories : DEFAULT_STORIES;
       const fetchedPages = (data?.pages && typeof data.pages === 'object') ? data.pages : DEFAULT_PAGES;
 
       setStories(fetchedStories);
@@ -204,10 +281,9 @@ function MainApp() {
         localStorage.setItem('noor_stories_cache', JSON.stringify(fetchedStories));
         localStorage.setItem('noor_pages_cache', JSON.stringify(fetchedPages));
       } catch {}
-    } catch (err) {
-      console.warn("Using offline fallback data:", err);
-      setStories(DEFAULT_STORIES);
-      setLegalPages(DEFAULT_PAGES);
+    } catch {
+      setStories(prev => (prev && prev.length > 0 ? prev : DEFAULT_STORIES));
+      setLegalPages(prev => (prev && Object.keys(prev).length > 0 ? prev : DEFAULT_PAGES));
     }
   };
 
@@ -228,51 +304,82 @@ function MainApp() {
     setAdminAllStories(stories);
   };
 
+  const openStoryObject = (storyObj: StoryFull) => {
+    setCurrentStory(storyObj);
+    setActiveTab('reader');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
   const handleOpenStory = async (id: string) => {
     if (!id) return;
     setLoadingStory(true);
+
+    // 1. Check cached full story in localStorage
     try {
       const cached = localStorage.getItem(`noor_story_${id}`);
       if (cached) {
         const parsed = JSON.parse(cached);
-        if (parsed && typeof parsed === 'object') {
-          setCurrentStory(parsed);
+        if (parsed && typeof parsed === 'object' && parsed.content) {
+          openStoryObject(parsed);
           setLoadingStory(false);
-          setActiveTab('reader');
-          window.scrollTo({ top: 0, behavior: 'smooth' });
           return;
         }
       }
     } catch {}
 
+    // 2. Try backend API
     try {
       const endpoint = backendUrl ? `${backendUrl}/api/story/${id}` : `/api/story/${id}`;
       const res = await fetch(endpoint);
-      if (!res.ok) throw new Error('Story not found');
-      const data = await res.json();
-      if (data && typeof data === 'object') {
-        setCurrentStory(data);
-        try { localStorage.setItem(`noor_story_${id}`, JSON.stringify(data)); } catch {}
-        setActiveTab('reader');
-        window.scrollTo({ top: 0, behavior: 'smooth' });
+      if (res.ok) {
+        const data = await res.json();
+        if (data && typeof data === 'object' && (data.content || data.title)) {
+          const fullStory: StoryFull = {
+            id: data.id || id,
+            title: data.title || 'Story',
+            category: data.category || 'General',
+            excerpt: data.excerpt || '',
+            readTime: data.readTime || '5 min read',
+            publishedAt: data.publishedAt || '',
+            status: data.status || 'published',
+            content: data.content || data.excerpt || ''
+          };
+          try { localStorage.setItem(`noor_story_${id}`, JSON.stringify(fullStory)); } catch {}
+          openStoryObject(fullStory);
+          setLoadingStory(false);
+          return;
+        }
       }
-    } catch {
-      showStatus('error', 'Could not load story content.');
-    } finally {
+    } catch {}
+
+    // 3. Fallback to built-in default full story or summary from list
+    if (DEFAULT_STORIES_FULL[id]) {
+      openStoryObject(DEFAULT_STORIES_FULL[id]);
       setLoadingStory(false);
+      return;
     }
+
+    const summaryMatch = stories.find(s => s.id === id);
+    if (summaryMatch) {
+      openStoryObject({
+        ...summaryMatch,
+        content: summaryMatch.excerpt || 'Full story text is not available offline yet.'
+      });
+      setLoadingStory(false);
+      return;
+    }
+
+    showStatus('error', 'Could not load story content.');
+    setLoadingStory(false);
   };
 
   const toggleBookmark = (id: string, e?: React.MouseEvent) => {
     if (e) e.stopPropagation();
     if (!id) return;
     const safeBookmarks = Array.isArray(bookmarks) ? bookmarks : [];
-    let updated;
-    if (safeBookmarks.includes(id)) {
-      updated = safeBookmarks.filter(b => b !== id);
-    } else {
-      updated = [...safeBookmarks, id];
-    }
+    const updated = safeBookmarks.includes(id)
+      ? safeBookmarks.filter(b => b !== id)
+      : [...safeBookmarks, id];
     setBookmarks(updated);
     try { localStorage.setItem('noor_bookmarks', JSON.stringify(updated)); } catch {}
   };
@@ -317,7 +424,7 @@ function MainApp() {
         setIsAdminLoggedIn(true);
         setShowAdminLoginModal(false);
         setAdminLoginInput('');
-        showStatus('success', 'Admin logged in (Demo Mode).');
+        showStatus('success', 'Admin logged in (Local Mode).');
         fetchAdminStories();
       } else {
         showStatus('error', 'Connection failed. Try key: noor2026admin');
@@ -387,48 +494,49 @@ function MainApp() {
         setEditStoryId(null);
         fetchBootstrapData();
         fetchAdminStories();
-      } else {
-        throw new Error('Failed to save');
+        return;
       }
-    } catch {
-      const newId = editStoryId || formTitle.toLowerCase().replace(/[^a-z0-9]+/g, '-');
-      const summary: StorySummary = {
-        id: newId,
-        title: formTitle.trim(),
-        category: formCategory,
-        excerpt: formExcerpt.trim() || formContent.substring(0, 140) + '...',
-        readTime: `${Math.max(1, Math.ceil(formContent.split(/\s+/).length / 200))} min read`,
-        publishedAt: new Date().toISOString().split('T')[0],
-        status
-      };
-      const full: StoryFull = { ...summary, content: formContent };
-      try { localStorage.setItem(`noor_story_${newId}`, JSON.stringify(full)); } catch {}
+    } catch {}
 
-      setAdminAllStories(prev => {
+    const newId = editStoryId || formTitle.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || `story-${Date.now()}`;
+    const summary: StorySummary = {
+      id: newId,
+      title: formTitle.trim(),
+      category: formCategory,
+      excerpt: formExcerpt.trim() || formContent.substring(0, 140) + '...',
+      readTime: `${Math.max(1, Math.ceil(formContent.trim().split(/\s+/).length / 200))} min read`,
+      publishedAt: new Date().toISOString().split('T')[0],
+      status
+    };
+    const full: StoryFull = { ...summary, content: formContent.trim() };
+    try { localStorage.setItem(`noor_story_${newId}`, JSON.stringify(full)); } catch {}
+
+    setAdminAllStories(prev => {
+      const safePrev = Array.isArray(prev) ? prev : [];
+      return [summary, ...safePrev.filter(s => s.id !== newId)];
+    });
+
+    if (status === 'published') {
+      setStories(prev => {
         const safePrev = Array.isArray(prev) ? prev : [];
-        const filtered = safePrev.filter(s => s.id !== newId);
-        return [summary, ...filtered];
+        const updated = [summary, ...safePrev.filter(s => s.id !== newId)];
+        try { localStorage.setItem('noor_stories_cache', JSON.stringify(updated)); } catch {}
+        return updated;
       });
-
-      if (status === 'published') {
-        setStories(prev => {
-          const safePrev = Array.isArray(prev) ? prev : [];
-          const filtered = safePrev.filter(s => s.id !== newId);
-          return [summary, ...filtered];
-        });
-      } else {
-        setStories(prev => {
-          const safePrev = Array.isArray(prev) ? prev : [];
-          return safePrev.filter(s => s.id !== newId);
-        });
-      }
-
-      showStatus('success', `Story saved locally as ${status}.`);
-      setFormTitle('');
-      setFormExcerpt('');
-      setFormContent('');
-      setEditStoryId(null);
+    } else {
+      setStories(prev => {
+        const safePrev = Array.isArray(prev) ? prev : [];
+        const updated = safePrev.filter(s => s.id !== newId);
+        try { localStorage.setItem('noor_stories_cache', JSON.stringify(updated)); } catch {}
+        return updated;
+      });
     }
+
+    showStatus('success', `Story saved locally as ${status}.`);
+    setFormTitle('');
+    setFormExcerpt('');
+    setFormContent('');
+    setEditStoryId(null);
   };
 
   const handleDeleteStory = async (id: string) => {
@@ -443,40 +551,34 @@ function MainApp() {
         showStatus('success', 'Story deleted.');
         fetchBootstrapData();
         fetchAdminStories();
-      } else {
-        throw new Error();
+        return;
       }
-    } catch {
-      setAdminAllStories(prev => (Array.isArray(prev) ? prev.filter(s => s.id !== id) : []));
-      setStories(prev => (Array.isArray(prev) ? prev.filter(s => s.id !== id) : []));
-      try { localStorage.removeItem(`noor_story_${id}`); } catch {}
-      showStatus('success', 'Story removed locally.');
-    }
+    } catch {}
+
+    setAdminAllStories(prev => (Array.isArray(prev) ? prev.filter(s => s.id !== id) : []));
+    setStories(prev => {
+      const updated = Array.isArray(prev) ? prev.filter(s => s.id !== id) : [];
+      try { localStorage.setItem('noor_stories_cache', JSON.stringify(updated)); } catch {}
+      return updated;
+    });
+    try { localStorage.removeItem(`noor_story_${id}`); } catch {}
+    showStatus('success', 'Story removed locally.');
   };
 
   const handleSavePages = async (e: React.FormEvent) => {
     e.preventDefault();
-    
-    // 1. Immediately save to localStorage and update live app state
     try {
       localStorage.setItem('noor_pages_cache', JSON.stringify(legalPages));
-    } catch (err) {
-      console.error("Failed to save to localStorage", err);
-    }
-    
+    } catch {}
+
     setLegalPages({ ...legalPages });
     setLegalSavedSuccess(true);
     showStatus('success', 'All legal pages saved successfully!');
-    
-    setTimeout(() => {
-      setLegalSavedSuccess(false);
-    }, 5000);
+    setTimeout(() => setLegalSavedSuccess(false), 5000);
 
-    // 2. If Cloudflare Worker URL is configured, co-fire request to backend
     if (backendUrl) {
       try {
-        const endpoint = `${backendUrl}/api/admin/pages`;
-        await fetch(endpoint, {
+        await fetch(`${backendUrl}/api/admin/pages`, {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
@@ -484,9 +586,7 @@ function MainApp() {
           },
           body: JSON.stringify(legalPages)
         });
-      } catch (err) {
-        console.warn("Backend sync failed, saved locally:", err);
-      }
+      } catch {}
     }
   };
 
@@ -500,16 +600,11 @@ function MainApp() {
     try {
       localStorage.setItem('noor_backend_url', cleanUrl);
       localStorage.setItem('noor_admin_key', cleanKey);
-    } catch (err) {
-      console.error("Failed to save config to localStorage", err);
-    }
+    } catch {}
 
     setConfigSavedSuccess(true);
     showStatus('success', 'Backend configuration saved successfully!');
-
-    setTimeout(() => {
-      setConfigSavedSuccess(false);
-    }, 5000);
+    setTimeout(() => setConfigSavedSuccess(false), 5000);
 
     fetchBootstrapData();
     if (isAdminLoggedIn) {
@@ -517,7 +612,6 @@ function MainApp() {
     }
   };
 
-  // Safe arrays
   const safeStories = Array.isArray(stories) ? stories : [];
   const safeAdminAllStories = Array.isArray(adminAllStories) ? adminAllStories : [];
   const safeBookmarks = Array.isArray(bookmarks) ? bookmarks : [];
@@ -525,12 +619,25 @@ function MainApp() {
   const filteredStories = safeStories.filter(s => {
     if (!s) return false;
     const matchesCat = selectedCategory === 'All' || s.category === selectedCategory;
-    const matchesSearch = (s.title || '').toLowerCase().includes(searchQuery.toLowerCase()) || 
-                          (s.excerpt || '').toLowerCase().includes(searchQuery.toLowerCase());
+    const matchesSearch = (s.title || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
+      (s.excerpt || '').toLowerCase().includes(searchQuery.toLowerCase());
     return matchesCat && matchesSearch;
   });
 
   const bookmarkedStories = safeStories.filter(s => s && safeBookmarks.includes(s.id));
+
+  const filteredSawal = sawalList.filter(item => {
+    if (!item) return false;
+    const q = sawalSearch.trim().toLowerCase();
+    if (!q) return true;
+    return (
+      String(item.id).includes(q) ||
+      (item.question || '').toLowerCase().includes(q) ||
+      (item.answer || '').toLowerCase().includes(q) ||
+      (item.reference || '').toLowerCase().includes(q) ||
+      (item.samajh_urdu || '').toLowerCase().includes(q)
+    );
+  });
 
   const themeClasses = {
     light: 'bg-white text-slate-900 border-slate-200',
@@ -547,18 +654,18 @@ function MainApp() {
 
   return (
     <div className={`min-h-screen flex flex-col font-sans ${readingTheme === 'dark' ? 'bg-[#0b0f19] text-slate-100' : 'bg-[#f8fafc] text-slate-900'}`}>
-      
+
       {/* Toast Notification */}
       {statusMessage && (
-        <div className="fixed top-5 right-5 z-50 flex items-center gap-2 px-4 py-3 rounded-xl shadow-xl text-white font-medium animate-bounce bg-emerald-600">
+        <div className="fixed top-5 right-5 z-50 flex items-center gap-2 px-4 py-3 rounded-xl shadow-xl text-white font-medium bg-emerald-600">
           {statusMessage.type === 'success' ? <CheckCircle2 className="w-5 h-5" /> : <AlertCircle className="w-5 h-5" />}
           <span>{statusMessage.text}</span>
         </div>
       )}
 
-      {/* Top Mobile Header */}
+      {/* Top Header */}
       <header className="sticky top-0 z-40 backdrop-blur-md bg-emerald-900/95 text-white shadow-md">
-        <div className="max-w-4xl mx-auto px-4 py-3 flex items-center justify-between">
+        <div className="max-w-4xl mx-auto px-4 py-3 flex items-center justify-between gap-2">
           <div className="flex items-center gap-3 cursor-pointer" onClick={() => setActiveTab('home')}>
             <div className="w-10 h-10 rounded-xl bg-emerald-700 flex items-center justify-center shadow-inner border border-emerald-500/30">
               <BookOpen className="w-6 h-6 text-emerald-200" />
@@ -570,14 +677,27 @@ function MainApp() {
           </div>
 
           <div className="flex items-center gap-2">
-            <button 
+            <button
+              onClick={() => { setSelectedSawal(null); setActiveTab('sawal'); }}
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold transition border ${
+                activeTab === 'sawal'
+                  ? 'bg-amber-500 text-slate-950 border-amber-400'
+                  : 'bg-emerald-800 hover:bg-emerald-700 text-emerald-100 border-emerald-600/50'
+              }`}
+            >
+              <HelpCircle className="w-4 h-4" />
+              <span>Sawal Jawab</span>
+            </button>
+
+            <button
               onClick={() => setActiveTab(activeTab === 'bookmarks' ? 'home' : 'bookmarks')}
               className={`p-2 rounded-xl transition ${activeTab === 'bookmarks' ? 'bg-emerald-700 text-white' : 'hover:bg-emerald-800 text-emerald-200'}`}
               title="Saved Bookmarks"
             >
               <Bookmark className="w-5 h-5" />
             </button>
-            <button 
+
+            <button
               onClick={() => setActiveTab('apk')}
               className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-800 hover:bg-emerald-700 text-xs font-semibold text-emerald-100 transition border border-emerald-600/50"
             >
@@ -588,33 +708,41 @@ function MainApp() {
         </div>
       </header>
 
-      {/* Main Content Area */}
+      {/* Main Content */}
       <main className="flex-1 max-w-4xl w-full mx-auto px-4 py-6">
 
-        {/* VIEW 1: HOME STORY FEED */}
+        {/* VIEW 1: HOME */}
         {activeTab === 'home' && (
           <div className="space-y-6">
-            
+
             {/* Hero Banner */}
             <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-emerald-800 via-emerald-700 to-teal-800 text-white p-6 md:p-8 shadow-xl">
-              <div className="absolute right-0 top-0 bottom-0 w-1/3 opacity-10 bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-white via-emerald-200 to-transparent pointer-events-none" />
               <div className="relative z-10 max-w-xl">
                 <span className="inline-block px-3 py-1 rounded-full bg-emerald-600/60 text-emerald-100 text-xs font-medium tracking-wide mb-3 backdrop-blur-sm border border-emerald-400/30">
                   Daily Spiritual Nourishment
                 </span>
                 <h2 className="text-2xl md:text-3xl font-serif font-bold mb-2">Illuminate Your Heart With Timeless Wisdom</h2>
                 <p className="text-emerald-100 text-sm md:text-base opacity-90 leading-relaxed mb-4">
-                  Explore authentic accounts of the Prophets, Sahaba biographies, moral fables (Hikmah), and character-building tales.
+                  Explore authentic accounts of the Prophets, Sahaba biographies, moral fables (Hikmah), and 250 Hadith & Quran Q&A.
                 </p>
-                {safeStories.length > 0 && (
-                  <button 
-                    onClick={() => handleOpenStory(safeStories[0].id)}
-                    className="px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 font-semibold text-sm shadow-lg transition flex items-center gap-2"
+                <div className="flex flex-wrap items-center gap-3">
+                  {safeStories.length > 0 && (
+                    <button
+                      onClick={() => handleOpenStory(safeStories[0].id)}
+                      className="px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 font-semibold text-sm shadow-lg transition flex items-center gap-2"
+                    >
+                      <BookOpen className="w-4 h-4" />
+                      <span>Read Featured Story</span>
+                    </button>
+                  )}
+                  <button
+                    onClick={() => { setSelectedSawal(null); setActiveTab('sawal'); }}
+                    className="px-5 py-2.5 rounded-xl bg-emerald-950/60 hover:bg-emerald-950 text-white font-semibold text-sm border border-emerald-400/30 transition flex items-center gap-2"
                   >
-                    <BookOpen className="w-4 h-4" />
-                    <span>Read Featured Story</span>
+                    <HelpCircle className="w-4 h-4 text-amber-400" />
+                    <span>Sawal Jawab (1–250)</span>
                   </button>
-                )}
+                </div>
               </div>
             </div>
 
@@ -622,7 +750,7 @@ function MainApp() {
             <div className="space-y-4">
               <div className="relative">
                 <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-400" />
-                <input 
+                <input
                   type="text"
                   placeholder="Search published stories by title, topic, or keyword..."
                   value={searchQuery}
@@ -633,15 +761,14 @@ function MainApp() {
                 />
               </div>
 
-              {/* Category Pills */}
               <div className="flex items-center gap-2 overflow-x-auto pb-2 scrollbar-none">
                 {CATEGORIES.map(cat => (
                   <button
                     key={cat}
                     onClick={() => setSelectedCategory(cat)}
                     className={`px-4 py-2 rounded-xl text-xs font-medium whitespace-nowrap transition shadow-sm ${
-                      selectedCategory === cat 
-                        ? 'bg-emerald-800 text-white shadow-emerald-900/20' 
+                      selectedCategory === cat
+                        ? 'bg-emerald-800 text-white shadow-emerald-900/20'
                         : readingTheme === 'dark' ? 'bg-slate-900 text-slate-300 hover:bg-slate-800' : 'bg-white text-slate-700 hover:bg-slate-100 border border-slate-200'
                     }`}
                   >
@@ -657,19 +784,18 @@ function MainApp() {
                 <div className="col-span-full py-16 text-center text-slate-400">
                   <BookOpen className="w-12 h-12 mx-auto mb-3 opacity-40" />
                   <p className="text-lg font-medium">No published stories found.</p>
-                  <p className="text-xs mt-1">Check back soon or log in as Admin to publish new stories.</p>
                 </div>
               ) : (
                 filteredStories.map(story => {
                   if (!story) return null;
                   const isBookmarked = safeBookmarks.includes(story.id);
                   return (
-                    <div 
+                    <div
                       key={story.id}
                       onClick={() => handleOpenStory(story.id)}
                       className={`group relative rounded-2xl p-5 border transition-all duration-200 cursor-pointer hover:shadow-lg hover:-translate-y-0.5 flex flex-col justify-between ${
-                        readingTheme === 'dark' 
-                          ? 'bg-slate-900/90 border-slate-800 hover:border-emerald-700/50' 
+                        readingTheme === 'dark'
+                          ? 'bg-slate-900/90 border-slate-800 hover:border-emerald-700/50'
                           : 'bg-white border-slate-200 hover:border-emerald-300'
                       }`}
                     >
@@ -678,7 +804,7 @@ function MainApp() {
                           <span className="px-3 py-1 rounded-full text-xs font-semibold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
                             {story.category || 'General'}
                           </span>
-                          <button 
+                          <button
                             onClick={(e) => toggleBookmark(story.id, e)}
                             className={`p-2 rounded-xl transition ${isBookmarked ? 'text-amber-500 bg-amber-500/10' : 'text-slate-400 hover:text-slate-600 dark:hover:text-slate-200'}`}
                             title={isBookmarked ? 'Remove Bookmark' : 'Bookmark Story'}
@@ -713,6 +839,117 @@ function MainApp() {
           </div>
         )}
 
+        {/* VIEW: SAWAL JAWAB (1–250) */}
+        {activeTab === 'sawal' && (
+          <div className="space-y-6">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 className="text-2xl font-serif font-bold">Sawal Jawab (1–250)</h2>
+                <p className="text-xs opacity-70">Hadith & Quran Questions, Answers, References & Urdu Meaning</p>
+              </div>
+              <button
+                onClick={() => { setSelectedSawal(null); setActiveTab('home'); }}
+                className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 text-white text-xs font-semibold hover:bg-emerald-700 transition"
+              >
+                <ArrowLeft className="w-4 h-4" />
+                <span>Back to Home</span>
+              </button>
+            </div>
+
+            {selectedSawal ? (
+              <div className={`rounded-3xl p-6 md:p-8 border shadow-xl space-y-5 ${themeClasses}`}>
+                <button
+                  onClick={() => setSelectedSawal(null)}
+                  className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-emerald-600 text-white text-xs font-semibold hover:bg-emerald-700 transition"
+                >
+                  <ArrowLeft className="w-4 h-4" />
+                  <span>All Sawal Jawab</span>
+                </button>
+
+                <div className="flex flex-wrap items-center gap-2 text-xs">
+                  <span className="px-3 py-1 rounded-full bg-emerald-600 text-white font-bold">
+                    Sawal #{selectedSawal.id}
+                  </span>
+                  <span className="px-3 py-1 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 font-semibold">
+                    {selectedSawal.category}
+                  </span>
+                </div>
+
+                <h3 className="text-xl md:text-2xl font-bold leading-snug">
+                  {selectedSawal.question}
+                </h3>
+
+                {selectedSawal.reference && (
+                  <p className="text-xs font-semibold opacity-75 border-b pb-3 border-current/10">
+                    हवाला: {selectedSawal.reference}
+                  </p>
+                )}
+
+                <div className={`space-y-4 ${fontClasses}`}>
+                  <p>{selectedSawal.answer}</p>
+                </div>
+
+                {selectedSawal.samajh_urdu && (
+                  <div className="p-4 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 text-right" dir="rtl">
+                    <p className="text-xs font-bold mb-1 text-emerald-700 dark:text-emerald-300">خلاصہ / سمجھ</p>
+                    <p className="text-base leading-relaxed">{selectedSawal.samajh_urdu}</p>
+                  </div>
+                )}
+              </div>
+            ) : (
+              <>
+                <div className="relative">
+                  <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-400" />
+                  <input
+                    type="text"
+                    placeholder="Search by number (1–250), question, answer, or reference..."
+                    value={sawalSearch}
+                    onChange={e => setSawalSearch(e.target.value)}
+                    className={`w-full pl-12 pr-4 py-3 rounded-xl border transition shadow-sm outline-none focus:ring-2 focus:ring-emerald-500 ${
+                      readingTheme === 'dark' ? 'bg-slate-900 border-slate-800 text-white' : 'bg-white border-slate-200 text-slate-800'
+                    }`}
+                  />
+                </div>
+
+                {loadingSawal ? (
+                  <div className="py-16 text-center opacity-70">Loading Sawal Jawab...</div>
+                ) : sawalError ? (
+                  <div className="p-6 rounded-2xl border border-red-500/30 bg-red-500/10 text-center space-y-3">
+                    <p className="text-sm font-medium">{sawalError}</p>
+                    <button
+                      onClick={loadSawalJawab}
+                      className="px-4 py-2 rounded-xl bg-emerald-600 text-white text-xs font-semibold"
+                    >
+                      Retry
+                    </button>
+                  </div>
+                ) : (
+                  <div className="space-y-3">
+                    {filteredSawal.map(item => (
+                      <div
+                        key={item.id}
+                        onClick={() => { setSelectedSawal(item); window.scrollTo({ top: 0, behavior: 'smooth' }); }}
+                        className={`p-5 rounded-2xl border cursor-pointer transition hover:shadow-md ${
+                          readingTheme === 'dark' ? 'bg-slate-900 border-slate-800 hover:border-emerald-700/50' : 'bg-white border-slate-200 hover:border-emerald-300'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-2 mb-2">
+                          <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-600 text-white">
+                            #{item.id}
+                          </span>
+                          <span className="text-xs opacity-60 truncate">{item.reference}</span>
+                        </div>
+                        <h3 className="font-bold text-base mb-1.5">{item.question}</h3>
+                        <p className="text-sm opacity-80 line-clamp-2">{item.answer}</p>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </>
+            )}
+          </div>
+        )}
+
         {/* VIEW 2: BOOKMARKS */}
         {activeTab === 'bookmarks' && (
           <div className="space-y-6">
@@ -721,7 +958,7 @@ function MainApp() {
                 <h2 className="text-2xl font-serif font-bold">Saved Bookmarks</h2>
                 <p className="text-xs opacity-70">Your personal offline reading collection stored on this device.</p>
               </div>
-              <button 
+              <button
                 onClick={() => setActiveTab('home')}
                 className="px-4 py-2 rounded-xl text-xs font-semibold bg-emerald-600 text-white hover:bg-emerald-700 transition"
               >
@@ -733,42 +970,38 @@ function MainApp() {
               <div className="py-20 text-center text-slate-400">
                 <Bookmark className="w-12 h-12 mx-auto mb-3 opacity-30" />
                 <p className="text-lg font-medium">No saved bookmarks yet.</p>
-                <p className="text-xs mt-1">Click the bookmark icon on any story to save it for quick offline reading.</p>
               </div>
             ) : (
               <div className="grid gap-4 md:grid-cols-2">
-                {bookmarkedStories.map(story => {
-                  if (!story) return null;
-                  return (
-                    <div 
-                      key={story.id}
-                      onClick={() => handleOpenStory(story.id)}
-                      className={`rounded-2xl p-5 border cursor-pointer transition hover:shadow-md flex flex-col justify-between ${
-                        readingTheme === 'dark' ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200'
-                      }`}
-                    >
-                      <div>
-                        <div className="flex items-center justify-between mb-3">
-                          <span className="px-3 py-1 rounded-full text-xs font-semibold bg-emerald-500/10 text-emerald-500">
-                            {story.category || 'General'}
-                          </span>
-                          <button 
-                            onClick={(e) => toggleBookmark(story.id, e)}
-                            className="p-2 text-amber-500 hover:text-slate-400"
-                          >
-                            <BookmarkCheck className="w-5 h-5 fill-amber-500" />
-                          </button>
-                        </div>
-                        <h3 className="font-serif font-bold text-lg mb-2">{story.title}</h3>
-                        <p className="text-sm opacity-80 line-clamp-2 mb-3">{story.excerpt}</p>
+                {bookmarkedStories.map(story => (
+                  <div
+                    key={story.id}
+                    onClick={() => handleOpenStory(story.id)}
+                    className={`rounded-2xl p-5 border cursor-pointer transition hover:shadow-md flex flex-col justify-between ${
+                      readingTheme === 'dark' ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200'
+                    }`}
+                  >
+                    <div>
+                      <div className="flex items-center justify-between mb-3">
+                        <span className="px-3 py-1 rounded-full text-xs font-semibold bg-emerald-500/10 text-emerald-500">
+                          {story.category || 'General'}
+                        </span>
+                        <button
+                          onClick={(e) => toggleBookmark(story.id, e)}
+                          className="p-2 text-amber-500 hover:text-slate-400"
+                        >
+                          <BookmarkCheck className="w-5 h-5 fill-amber-500" />
+                        </button>
                       </div>
-                      <div className="flex items-center justify-between text-xs opacity-60 pt-3 border-t border-slate-100 dark:border-slate-800">
-                        <span>{story.readTime || '5 min'}</span>
-                        <span className="text-emerald-500 font-semibold">Read story &rarr;</span>
-                      </div>
+                      <h3 className="font-serif font-bold text-lg mb-2">{story.title}</h3>
+                      <p className="text-sm opacity-80 line-clamp-2 mb-3">{story.excerpt}</p>
                     </div>
-                  );
-                })}
+                    <div className="flex items-center justify-between text-xs opacity-60 pt-3 border-t border-slate-100 dark:border-slate-800">
+                      <span>{story.readTime || '5 min'}</span>
+                      <span className="text-emerald-500 font-semibold">Read story &rarr;</span>
+                    </div>
+                  </div>
+                ))}
               </div>
             )}
           </div>
@@ -777,13 +1010,11 @@ function MainApp() {
         {/* VIEW 3: FULL SCREEN STORY READER */}
         {activeTab === 'reader' && currentStory && (
           <div className="space-y-6">
-            
-            {/* Reader Controls Toolbar */}
             <div className={`sticky top-16 z-30 p-3 rounded-2xl shadow-lg border backdrop-blur-md flex flex-wrap items-center justify-between gap-3 ${
-              readingTheme === 'dark' ? 'bg-slate-900/90 border-slate-800 text-slate-100' : 
+              readingTheme === 'dark' ? 'bg-slate-900/90 border-slate-800 text-slate-100' :
               readingTheme === 'sepia' ? 'bg-[#f4ebd0]/95 border-[#e2d5bc] text-[#3e3226]' : 'bg-white/95 border-slate-200 text-slate-800'
             }`}>
-              <button 
+              <button
                 onClick={() => setActiveTab('home')}
                 className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-600 text-white text-xs font-semibold hover:bg-emerald-700 transition shadow"
               >
@@ -791,8 +1022,7 @@ function MainApp() {
                 <span>Back</span>
               </button>
 
-              <div className="flex items-center gap-4">
-                {/* Font Size Adjuster */}
+              <div className="flex items-center gap-3">
                 <div className="flex items-center gap-1 bg-black/5 dark:bg-white/10 p-1 rounded-xl">
                   {(['sm', 'md', 'lg', 'xl'] as const).map(sz => (
                     <button
@@ -805,24 +1035,23 @@ function MainApp() {
                   ))}
                 </div>
 
-                {/* Theme Toggle */}
                 <div className="flex items-center gap-1 bg-black/5 dark:bg-white/10 p-1 rounded-xl">
-                  <button 
-                    onClick={() => setReadingTheme('light')} 
+                  <button
+                    onClick={() => setReadingTheme('light')}
                     className={`p-1.5 rounded-lg transition ${readingTheme === 'light' ? 'bg-white shadow text-slate-900' : 'opacity-60'}`}
                     title="Light Mode"
                   >
                     <Sun className="w-4 h-4" />
                   </button>
-                  <button 
-                    onClick={() => setReadingTheme('sepia')} 
+                  <button
+                    onClick={() => setReadingTheme('sepia')}
                     className={`p-1.5 rounded-lg transition ${readingTheme === 'sepia' ? 'bg-[#fcf8f2] shadow text-[#3e3226]' : 'opacity-60'}`}
                     title="Sepia Mode"
                   >
                     <BookOpen className="w-4 h-4" />
                   </button>
-                  <button 
-                    onClick={() => setReadingTheme('dark')} 
+                  <button
+                    onClick={() => setReadingTheme('dark')}
                     className={`p-1.5 rounded-lg transition ${readingTheme === 'dark' ? 'bg-slate-800 shadow text-white' : 'opacity-60'}`}
                     title="Dark Mode"
                   >
@@ -830,20 +1059,19 @@ function MainApp() {
                   </button>
                 </div>
 
-                {/* Share & Bookmark */}
-                <button 
+                <button
                   onClick={() => toggleBookmark(currentStory.id)}
                   className="p-2 rounded-xl bg-black/5 dark:bg-white/10 hover:opacity-100 transition"
                 >
                   {safeBookmarks.includes(currentStory.id) ? <BookmarkCheck className="w-4 h-4 text-amber-500 fill-amber-500" /> : <Bookmark className="w-4 h-4" />}
                 </button>
-                <button 
+                <button
                   onClick={() => {
                     try {
                       if (navigator.share) {
                         navigator.share({ title: currentStory.title, url: window.location.href }).catch(() => {});
                       } else {
-                        navigator.clipboard.writeText(window.location.href);
+                        navigator.clipboard?.writeText(window.location.href);
                         showStatus('success', 'Story link copied to clipboard!');
                       }
                     } catch {
@@ -858,11 +1086,8 @@ function MainApp() {
               </div>
             </div>
 
-            {/* Story Article Paper */}
             <article className={`rounded-3xl p-6 md:p-12 shadow-xl border transition-colors duration-300 ${themeClasses}`}>
               <div className="max-w-2xl mx-auto space-y-6">
-                
-                {/* Meta Header */}
                 <div className="flex items-center justify-between border-b pb-4 border-current/10">
                   <span className="px-3.5 py-1 rounded-full text-xs font-bold uppercase tracking-wider bg-emerald-600 text-white shadow-sm">
                     {currentStory.category || 'General'}
@@ -874,19 +1099,16 @@ function MainApp() {
                   </div>
                 </div>
 
-                {/* Title */}
                 <h1 className="text-3xl md:text-4xl lg:text-5xl font-serif font-bold tracking-tight leading-tight">
                   {currentStory.title}
                 </h1>
 
-                {/* Excerpt Lead */}
                 {currentStory.excerpt && (
                   <p className="text-lg md:text-xl font-serif italic opacity-90 pb-6 border-b border-current/10">
                     "{currentStory.excerpt}"
                   </p>
                 )}
 
-                {/* Full Body Content */}
                 <div className={`space-y-6 font-serif ${fontClasses}`}>
                   {String(currentStory.content || '')
                     .split('\n\n')
@@ -906,40 +1128,18 @@ function MainApp() {
                           </h2>
                         );
                       }
-                      return (
-                        <p key={idx} className="leading-loose">
-                          {paragraph}
-                        </p>
-                      );
+                      return <p key={idx} className="leading-loose">{paragraph}</p>;
                     })}
                 </div>
-
-                {/* End of story decorative footer */}
-                <div className="pt-12 mt-12 border-t border-current/10 text-center space-y-4">
-                  <div className="w-12 h-12 mx-auto rounded-full bg-emerald-600/10 flex items-center justify-center text-emerald-600 dark:text-emerald-400">
-                    <BookOpen className="w-6 h-6" />
-                  </div>
-                  <p className="font-serif italic text-sm opacity-80">
-                    "And relate the stories that perhaps they will give thought." (Surah Al-A'raf: 176)
-                  </p>
-                  <button 
-                    onClick={() => setActiveTab('home')}
-                    className="px-6 py-2.5 rounded-xl bg-emerald-600 text-white font-semibold text-sm hover:bg-emerald-700 transition shadow"
-                  >
-                    Explore More Stories
-                  </button>
-                </div>
-
               </div>
             </article>
-
           </div>
         )}
 
-        {/* VIEW 4: LEGAL PAGES VIEWER */}
+        {/* VIEW 4: LEGAL PAGES */}
         {activeTab === 'legal' && activeLegalKey && legalPages && legalPages[activeLegalKey] && (
           <div className="max-w-2xl mx-auto space-y-6 py-4">
-            <button 
+            <button
               onClick={() => setActiveTab('home')}
               className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 text-white text-xs font-semibold hover:bg-emerald-700 transition"
             >
@@ -958,10 +1158,10 @@ function MainApp() {
           </div>
         )}
 
-        {/* VIEW 5: APK WRAPPING & DEPLOYMENT GUIDE */}
+        {/* VIEW 5: APK GUIDE */}
         {activeTab === 'apk' && (
           <div className="max-w-3xl mx-auto space-y-6 py-4">
-            <button 
+            <button
               onClick={() => setActiveTab('home')}
               className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 text-white text-xs font-semibold hover:bg-emerald-700 transition"
             >
@@ -974,50 +1174,15 @@ function MainApp() {
                 <Smartphone className="w-8 h-8 text-emerald-600" />
                 <div>
                   <h2 className="text-2xl font-serif font-bold">Android APK & Cloudflare Worker Deployment Guide</h2>
-                  <p className="text-xs opacity-70">Follow these instructions to deploy your backend and wrap into an Android APK.</p>
+                  <p className="text-xs opacity-70">Deploy your backend and wrap into an Android APK.</p>
                 </div>
               </div>
 
-              {/* Part 1 Info */}
-              <div className="space-y-3">
-                <h3 className="text-lg font-bold text-emerald-600 dark:text-emerald-400 flex items-center gap-2">
-                  <span className="w-6 h-6 rounded-full bg-emerald-600 text-white flex items-center justify-center text-xs">1</span>
-                  Deploy Cloudflare Worker Backend (`worker.js`)
-                </h3>
-                <ol className="list-decimal list-inside space-y-2 text-sm opacity-90 pl-2">
-                  <li>Log in to your Cloudflare Dashboard and navigate to <b>Workers & Pages</b>.</li>
-                  <li>Create a new Worker and paste the code from <code className="px-1.5 py-0.5 rounded bg-slate-200 dark:bg-slate-800">worker.js</code>.</li>
-                  <li>Create a KV Namespace named <code className="px-1.5 py-0.5 rounded bg-slate-200 dark:bg-slate-800">STORIES_KV</code> and bind it in your Worker settings.</li>
-                  <li>Add a Secret Environment Variable named <code className="px-1.5 py-0.5 rounded bg-slate-200 dark:bg-slate-800">ADMIN_KEY</code> (e.g., <code className="text-emerald-600 font-mono">noor2026admin</code>).</li>
-                  <li>Copy your deployed Worker URL (e.g., <code className="text-emerald-600 font-mono">https://noor-worker.workers.dev</code>) and paste it into the Admin Backend Config tab.</li>
-                </ol>
-              </div>
-
-              {/* Part 2 Info */}
-              <div className="space-y-3">
-                <h3 className="text-lg font-bold text-emerald-600 dark:text-emerald-400 flex items-center gap-2">
-                  <span className="w-6 h-6 rounded-full bg-emerald-600 text-white flex items-center justify-center text-xs">2</span>
-                  Wrap into Android APK using Capacitor
-                </h3>
-                <div className="bg-slate-100 dark:bg-slate-950 p-4 rounded-2xl font-mono text-xs space-y-2 overflow-x-auto text-slate-800 dark:text-emerald-300">
-                  <p># 1. Build web production bundle</p>
-                  <p>npm run build</p>
-                  <p># 2. Initialize Capacitor in your project</p>
-                  <p>npx @capacitor/cli init "Noor-e-Hikmah" app.noorehikmah.app --web-dir dist</p>
-                  <p># 3. Add Android platform</p>
-                  <p>npx @capacitor/cli add android</p>
-                  <p># 4. Open in Android Studio to compile APK / App Bundle</p>
-                  <p>npx @capacitor/cli open android</p>
-                </div>
-              </div>
-
-              <div className="pt-4 border-t border-slate-200 dark:border-slate-800 flex justify-end">
-                <button 
-                  onClick={() => setActiveTab('home')}
-                  className="px-6 py-2.5 rounded-xl bg-emerald-600 text-white text-sm font-semibold hover:bg-emerald-700 transition"
-                >
-                  Got It, Return to App
-                </button>
+              <div className="bg-slate-100 dark:bg-slate-950 p-4 rounded-2xl font-mono text-xs space-y-2 overflow-x-auto text-slate-800 dark:text-emerald-300">
+                <p>npm run build</p>
+                <p>npx @capacitor/cli init "Noor-e-Hikmah" app.noorehikmah.app --web-dir dist</p>
+                <p>npx @capacitor/cli add android</p>
+                <p>npx @capacitor/cli open android</p>
               </div>
             </div>
           </div>
@@ -1041,7 +1206,7 @@ function MainApp() {
             <form onSubmit={handleAdminLogin} className="space-y-4">
               <div>
                 <label className="block text-xs font-semibold mb-1 opacity-80">Admin Secret API Key</label>
-                <input 
+                <input
                   type="password"
                   placeholder="Enter ADMIN_KEY (default: noor2026admin)"
                   value={adminLoginInput}
@@ -1050,18 +1215,15 @@ function MainApp() {
                   autoFocus
                 />
               </div>
-              <p className="text-xs opacity-60">
-                Enter your Cloudflare Worker <code className="text-emerald-500">ADMIN_KEY</code> secret. Use <code className="text-emerald-500 font-mono">noor2026admin</code> for local testing.
-              </p>
               <div className="flex justify-end gap-3 pt-2">
-                <button 
-                  type="button" 
+                <button
+                  type="button"
                   onClick={() => setShowAdminLoginModal(false)}
                   className="px-4 py-2 rounded-xl text-xs font-semibold bg-slate-200 dark:bg-slate-800 hover:opacity-80 transition"
                 >
                   Cancel
                 </button>
-                <button 
+                <button
                   type="submit"
                   className="px-5 py-2 rounded-xl text-xs font-semibold bg-emerald-600 text-white hover:bg-emerald-700 transition shadow"
                 >
@@ -1079,25 +1241,23 @@ function MainApp() {
           <div className={`w-full max-w-4xl max-h-[90vh] rounded-3xl shadow-2xl border flex flex-col overflow-hidden ${
             readingTheme === 'dark' ? 'bg-slate-900 border-slate-800 text-white' : 'bg-white border-slate-200 text-slate-900'
           }`}>
-            
-            {/* Admin Header */}
             <div className="px-6 py-4 bg-emerald-900 text-white flex items-center justify-between">
               <div className="flex items-center gap-3">
                 <Shield className="w-6 h-6 text-emerald-300" />
                 <div>
                   <h3 className="font-serif font-bold text-lg">Noor-e-Hikmah Admin Dashboard</h3>
-                  <p className="text-xs text-emerald-200/80">Manual writing/pasting, draft & publish control, and legal pages</p>
+                  <p className="text-xs text-emerald-200/80">Stories, legal pages & backend configuration</p>
                 </div>
               </div>
               <div className="flex items-center gap-2">
-                <button 
+                <button
                   onClick={handleAdminLogout}
                   className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-red-600 hover:bg-red-700 text-xs font-semibold text-white transition"
                 >
                   <LogOut className="w-4 h-4" />
                   <span>Logout</span>
                 </button>
-                <button 
+                <button
                   onClick={() => setIsAdminLoggedIn(false)}
                   className="p-2 rounded-xl hover:bg-emerald-800 text-emerald-200 transition"
                 >
@@ -1106,21 +1266,20 @@ function MainApp() {
               </div>
             </div>
 
-            {/* Admin Tabs */}
             <div className="flex border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 px-6 pt-3 gap-4">
-              <button 
+              <button
                 onClick={() => setAdminActiveTab('stories')}
                 className={`pb-3 text-xs font-bold border-b-2 transition ${adminActiveTab === 'stories' ? 'border-emerald-600 text-emerald-600 dark:text-emerald-400' : 'border-transparent opacity-60 hover:opacity-100'}`}
               >
-                Stories Manager & Manual Editor
+                Stories Manager
               </button>
-              <button 
+              <button
                 onClick={() => setAdminActiveTab('pages')}
                 className={`pb-3 text-xs font-bold border-b-2 transition ${adminActiveTab === 'pages' ? 'border-emerald-600 text-emerald-600 dark:text-emerald-400' : 'border-transparent opacity-60 hover:opacity-100'}`}
               >
                 Edit Legal Pages
               </button>
-              <button 
+              <button
                 onClick={() => setAdminActiveTab('config')}
                 className={`pb-3 text-xs font-bold border-b-2 transition ${adminActiveTab === 'config' ? 'border-emerald-600 text-emerald-600 dark:text-emerald-400' : 'border-transparent opacity-60 hover:opacity-100'}`}
               >
@@ -1128,31 +1287,25 @@ function MainApp() {
               </button>
             </div>
 
-            {/* Admin Body */}
             <div className="flex-1 overflow-y-auto p-6 space-y-6">
-
-              {/* TAB 1: STORIES PUBLISHER & MANAGER */}
               {adminActiveTab === 'stories' && (
                 <div className="space-y-8">
-                  
-                  {/* Manual Editor Form */}
                   <div className="space-y-4 bg-slate-50 dark:bg-slate-950 p-6 rounded-2xl border dark:border-slate-800">
                     <div className="flex flex-wrap items-center justify-between gap-3">
                       <h4 className="font-serif font-bold text-lg flex items-center gap-2 text-emerald-600 dark:text-emerald-400">
                         <Edit3 className="w-5 h-5" />
-                        {editStoryId ? 'Edit Story' : 'Write / Paste Story (1,000–2,000+ Words)'}
+                        {editStoryId ? 'Edit Story' : 'Write / Paste Story'}
                       </h4>
 
-                      {/* Optional .TXT file upload button */}
                       <div>
-                        <input 
-                          type="file" 
-                          ref={fileInputRef} 
-                          onChange={handleFileUpload} 
-                          accept=".txt,.md" 
-                          className="hidden" 
+                        <input
+                          type="file"
+                          ref={fileInputRef}
+                          onChange={handleFileUpload}
+                          accept=".txt,.md"
+                          className="hidden"
                         />
-                        <button 
+                        <button
                           type="button"
                           onClick={() => fileInputRef.current?.click()}
                           className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-600/10 hover:bg-emerald-600/20 text-emerald-600 dark:text-emerald-400 text-xs font-semibold transition border border-emerald-500/30"
@@ -1166,7 +1319,7 @@ function MainApp() {
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                       <div>
                         <label className="block text-xs font-semibold mb-1">Story Title</label>
-                        <input 
+                        <input
                           type="text"
                           placeholder="e.g., The Wisdom of Luqman Al-Hakim"
                           value={formTitle}
@@ -1176,7 +1329,7 @@ function MainApp() {
                       </div>
                       <div>
                         <label className="block text-xs font-semibold mb-1">Category</label>
-                        <select 
+                        <select
                           value={formCategory}
                           onChange={e => setFormCategory(e.target.value)}
                           className="w-full px-4 py-2.5 rounded-xl border bg-white dark:bg-slate-900 dark:border-slate-700 text-sm outline-none focus:ring-2 focus:ring-emerald-500"
@@ -1189,10 +1342,10 @@ function MainApp() {
                     </div>
 
                     <div>
-                      <label className="block text-xs font-semibold mb-1">Short Excerpt / Summary</label>
-                      <input 
+                      <label className="block text-xs font-semibold mb-1">Short Excerpt</label>
+                      <input
                         type="text"
-                        placeholder="Brief summary for card display..."
+                        placeholder="Brief summary..."
                         value={formExcerpt}
                         onChange={e => setFormExcerpt(e.target.value)}
                         className="w-full px-4 py-2.5 rounded-xl border bg-white dark:bg-slate-900 dark:border-slate-700 text-sm outline-none focus:ring-2 focus:ring-emerald-500"
@@ -1200,249 +1353,127 @@ function MainApp() {
                     </div>
 
                     <div>
-                      <div className="flex items-center justify-between mb-1">
-                        <label className="block text-xs font-semibold">Story Content (1,000–2,000+ words, paragraphs, ### headings)</label>
-                        <span className="text-xs font-mono opacity-70">
-                          Word Count: {formContent.trim() ? formContent.trim().split(/\s+/).length : 0} words (~{Math.max(1, Math.ceil((formContent.trim().split(/\s+/).length || 0) / 200))} min read)
-                        </span>
-                      </div>
-                      <textarea 
-                        rows={10}
-                        placeholder="Write or paste your story here manually. No AI generation is used."
+                      <label className="block text-xs font-semibold mb-1">Story Content</label>
+                      <textarea
+                        rows={8}
+                        placeholder="Write or paste story content..."
                         value={formContent}
                         onChange={e => setFormContent(e.target.value)}
                         className="w-full px-4 py-3 rounded-xl border bg-white dark:bg-slate-900 dark:border-slate-700 text-sm outline-none focus:ring-2 focus:ring-emerald-500 font-serif"
                       />
                     </div>
 
-                    <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
-                      {editStoryId ? (
-                        <button 
-                          type="button" 
-                          onClick={() => { setEditStoryId(null); setFormTitle(''); setFormExcerpt(''); setFormContent(''); }}
-                          className="px-4 py-2 rounded-xl text-xs font-semibold bg-slate-200 dark:bg-slate-800 hover:opacity-80 transition"
-                        >
-                          Cancel Edit
-                        </button>
-                      ) : <div />}
-
-                      <div className="flex items-center gap-3">
-                        <button 
-                          type="button"
-                          onClick={() => handleSaveStoryAction('draft')}
-                          className="flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-slate-600 hover:bg-slate-700 text-white font-semibold text-xs transition shadow"
-                        >
-                          <Save className="w-4 h-4" />
-                          <span>Upload / Save Draft</span>
-                        </button>
-                        <button 
-                          type="button"
-                          onClick={() => handleSaveStoryAction('published')}
-                          className="flex items-center gap-1.5 px-6 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs transition shadow"
-                        >
-                          <CheckCircle2 className="w-4 h-4" />
-                          <span>Publish Story</span>
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* All Stories List for Admin (Drafts + Published) */}
-                  <div className="space-y-3">
-                    <h4 className="font-serif font-bold text-base">All Stories ({safeAdminAllStories.length})</h4>
-                    <div className="space-y-2">
-                      {safeAdminAllStories.map(s => {
-                        if (!s) return null;
-                        return (
-                          <div key={s.id} className="flex items-center justify-between p-4 rounded-2xl border bg-slate-50 dark:bg-slate-950 dark:border-slate-800">
-                            <div>
-                              <div className="flex items-center gap-2 mb-1">
-                                <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/10 text-emerald-500">
-                                  {s.category || 'General'}
-                                </span>
-                                <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${s.status === 'published' ? 'bg-green-500/10 text-green-500' : 'bg-amber-500/10 text-amber-500'}`}>
-                                  {(s.status || 'draft').toUpperCase()}
-                                </span>
-                                <span className="text-xs opacity-60">{s.readTime || '5 min'}</span>
-                              </div>
-                              <h5 className="font-serif font-bold text-sm">{s.title}</h5>
-                            </div>
-                            <div className="flex items-center gap-2">
-                              <button 
-                                onClick={async () => {
-                                  setLoadingStory(true);
-                                  try {
-                                    const endpoint = backendUrl ? `${backendUrl}/api/story/${s.id}` : `/api/story/${s.id}`;
-                                    const res = await fetch(endpoint);
-                                    const data = await res.json();
-                                    if (data && typeof data === 'object') {
-                                      setEditStoryId(s.id);
-                                      setFormTitle(data.title || '');
-                                      setFormCategory(data.category || 'Prophets');
-                                      setFormExcerpt(data.excerpt || '');
-                                      setFormContent(data.content || '');
-                                      setAdminActiveTab('stories');
-                                    }
-                                  } catch {
-                                    const cached = localStorage.getItem(`noor_story_${s.id}`);
-                                    if (cached) {
-                                      try {
-                                        const parsed = JSON.parse(cached);
-                                        setEditStoryId(s.id);
-                                        setFormTitle(parsed.title || '');
-                                        setFormCategory(parsed.category || 'Prophets');
-                                        setFormExcerpt(parsed.excerpt || '');
-                                        setFormContent(parsed.content || '');
-                                      } catch {}
-                                    }
-                                  } finally {
-                                    setLoadingStory(false);
-                                  }
-                                }}
-                                className="p-2 rounded-xl bg-emerald-600/10 text-emerald-600 hover:bg-emerald-600/20 transition"
-                                title="Edit Story"
-                              >
-                                <Edit3 className="w-4 h-4" />
-                              </button>
-                              <button 
-                                onClick={() => handleDeleteStory(s.id)}
-                                className="p-2 rounded-xl bg-red-600/10 text-red-600 hover:bg-red-600/20 transition"
-                                title="Delete Story"
-                              >
-                                <Trash2 className="w-4 h-4" />
-                              </button>
-                            </div>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  </div>
-
-                </div>
-              )}
-
-              {/* TAB 2: LEGAL PAGES EDITOR */}
-              {adminActiveTab === 'pages' && (
-                <form onSubmit={handleSavePages} className="space-y-6">
-                  <div className="flex flex-wrap items-center justify-between gap-3">
-                    <h4 className="font-serif font-bold text-lg text-emerald-600 dark:text-emerald-400">Edit Legal & Info Pages</h4>
-                    {legalSavedSuccess && (
-                      <div className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 text-xs font-bold border border-emerald-500/30 animate-pulse">
-                        <CheckCircle2 className="w-4 h-4" />
-                        <span>All legal pages saved successfully!</span>
-                      </div>
-                    )}
-                  </div>
-
-                  <div className="space-y-6">
-                    {legalPages && Object.keys(legalPages).map(key => {
-                      const page = legalPages[key] || { title: '', content: '' };
-                      return (
-                        <div key={key} className="p-5 rounded-2xl border bg-slate-50 dark:bg-slate-950 dark:border-slate-800 space-y-3">
-                          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                            <div>
-                              <label className="block text-xs font-semibold mb-1 uppercase tracking-wider text-emerald-600">{key} Page Title</label>
-                              <input 
-                                type="text"
-                                value={page.title}
-                                onChange={e => setLegalPages({
-                                  ...legalPages,
-                                  [key]: { ...page, title: e.target.value }
-                                })}
-                                className="w-full px-4 py-2 rounded-xl border bg-white dark:bg-slate-900 dark:border-slate-700 text-sm outline-none"
-                              />
-                            </div>
-                          </div>
-                          <div>
-                            <label className="block text-xs font-semibold mb-1 uppercase tracking-wider text-emerald-600">{key} Page Content</label>
-                            <textarea 
-                              rows={4}
-                              value={page.content}
-                              onChange={e => setLegalPages({
-                                ...legalPages,
-                                [key]: { ...page, content: e.target.value }
-                              })}
-                              className="w-full px-4 py-2.5 rounded-xl border bg-white dark:bg-slate-900 dark:border-slate-700 text-sm outline-none"
-                            />
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-
-                  {legalSavedSuccess && (
-                    <div className="p-4 rounded-2xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 text-sm font-semibold flex items-center gap-2 border border-emerald-500/30">
-                      <CheckCircle2 className="w-5 h-5 shrink-0" />
-                      <span>All legal pages saved successfully! Changes are now live across the app.</span>
-                    </div>
-                  )}
-
-                  <div className="flex justify-end pt-4 pb-2">
-                    <button 
-                      type="submit"
-                      className="flex items-center gap-2 px-8 py-3.5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm transition shadow-lg cursor-pointer z-20 relative"
-                    >
-                      <Save className="w-5 h-5" />
-                      <span>Save All Legal Pages</span>
-                    </button>
-                  </div>
-                </form>
-              )}
-
-              {/* TAB 3: BACKEND API CONFIG */}
-              {adminActiveTab === 'config' && (
-                <div className="space-y-6 max-w-xl">
-                  <h4 className="font-serif font-bold text-lg text-emerald-600 dark:text-emerald-400">Cloudflare Worker Backend Configuration</h4>
-                  <p className="text-xs opacity-80 leading-relaxed">
-                    Point your mobile app / APK frontend to your deployed Cloudflare Worker endpoint. If left blank, the app runs in local fallback mode.
-                  </p>
-
-                  <div className="space-y-4">
-                    <div>
-                      <label className="block text-xs font-semibold mb-1">Cloudflare Worker API URL</label>
-                      <input 
-                        type="url"
-                        placeholder="https://noor-worker.workers.dev"
-                        value={backendUrl}
-                        onChange={e => setBackendUrl(e.target.value)}
-                        className="w-full px-4 py-3 rounded-xl border bg-slate-50 dark:bg-slate-950 dark:border-slate-800 text-sm outline-none focus:ring-2 focus:ring-emerald-500 font-mono"
-                      />
-                    </div>
-
-                    <div>
-                      <label className="block text-xs font-semibold mb-1">Admin Secret API Key</label>
-                      <input 
-                        type="password"
-                        placeholder="noor2026admin"
-                        value={adminKey}
-                        onChange={e => setAdminKey(e.target.value)}
-                        className="w-full px-4 py-3 rounded-xl border bg-slate-50 dark:bg-slate-950 dark:border-slate-800 text-sm outline-none focus:ring-2 focus:ring-emerald-500 font-mono"
-                      />
-                    </div>
-
-                    {configSavedSuccess && (
-                      <div className="p-4 rounded-2xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 text-sm font-semibold flex items-center gap-2 border border-emerald-500/30">
-                        <CheckCircle2 className="w-5 h-5 shrink-0" />
-                        <span>Backend configuration saved successfully!</span>
-                      </div>
-                    )}
-
-                    <div className="pt-2">
-                      <button 
+                    <div className="flex justify-end gap-3 pt-2">
+                      <button
                         type="button"
-                        onClick={handleSaveConfig}
-                        className="flex items-center gap-2 px-8 py-3.5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm transition shadow-lg cursor-pointer z-20 relative"
+                        onClick={() => handleSaveStoryAction('draft')}
+                        className="flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-slate-600 hover:bg-slate-700 text-white font-semibold text-xs transition shadow"
                       >
-                        <Save className="w-5 h-5" />
-                        <span>Save Configuration</span>
+                        <Save className="w-4 h-4" />
+                        <span>Save Draft</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleSaveStoryAction('published')}
+                        className="flex items-center gap-1.5 px-6 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs transition shadow"
+                      >
+                        <CheckCircle2 className="w-4 h-4" />
+                        <span>Publish Story</span>
                       </button>
                     </div>
                   </div>
+
+                  <div className="space-y-2">
+                    {safeAdminAllStories.map(s => (
+                      <div key={s.id} className="flex items-center justify-between p-4 rounded-2xl border bg-slate-50 dark:bg-slate-950 dark:border-slate-800">
+                        <div>
+                          <span className="text-[10px] font-bold uppercase mr-2 text-emerald-500">{s.status}</span>
+                          <span className="font-serif font-bold text-sm">{s.title}</span>
+                        </div>
+                        <button
+                          onClick={() => handleDeleteStory(s.id)}
+                          className="px-3 py-1 rounded-xl bg-red-600/10 text-red-600 text-xs font-semibold hover:bg-red-600/20"
+                        >
+                          Delete
+                        </button>
+                      </div>
+                    ))}
+                  </div>
                 </div>
               )}
 
-            </div>
+              {adminActiveTab === 'pages' && (
+                <form onSubmit={handleSavePages} className="space-y-6">
+                  {legalSavedSuccess && (
+                    <div className="p-3 rounded-xl bg-emerald-500/15 text-emerald-600 text-xs font-bold">
+                      All legal pages saved successfully!
+                    </div>
+                  )}
+                  {legalPages && Object.keys(legalPages).map(key => {
+                    const page = legalPages[key] || { title: '', content: '' };
+                    return (
+                      <div key={key} className="p-4 rounded-2xl border bg-slate-50 dark:bg-slate-950 dark:border-slate-800 space-y-2">
+                        <input
+                          type="text"
+                          value={page.title}
+                          onChange={e => setLegalPages({ ...legalPages, [key]: { ...page, title: e.target.value } })}
+                          className="w-full px-3 py-2 rounded-xl border bg-white dark:bg-slate-900 dark:border-slate-700 text-sm"
+                        />
+                        <textarea
+                          rows={3}
+                          value={page.content}
+                          onChange={e => setLegalPages({ ...legalPages, [key]: { ...page, content: e.target.value } })}
+                          className="w-full px-3 py-2 rounded-xl border bg-white dark:bg-slate-900 dark:border-slate-700 text-sm"
+                        />
+                      </div>
+                    );
+                  })}
+                  <button
+                    type="submit"
+                    className="px-6 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs"
+                  >
+                    Save All Legal Pages
+                  </button>
+                </form>
+              )}
 
+              {adminActiveTab === 'config' && (
+                <div className="space-y-4 max-w-xl">
+                  <div>
+                    <label className="block text-xs font-semibold mb-1">Cloudflare Worker API URL</label>
+                    <input
+                      type="url"
+                      placeholder="https://noor-worker.workers.dev"
+                      value={backendUrl}
+                      onChange={e => setBackendUrl(e.target.value)}
+                      className="w-full px-4 py-3 rounded-xl border bg-slate-50 dark:bg-slate-950 dark:border-slate-800 text-sm font-mono"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold mb-1">Admin Secret API Key</label>
+                    <input
+                      type="password"
+                      placeholder="noor2026admin"
+                      value={adminKey}
+                      onChange={e => setAdminKey(e.target.value)}
+                      className="w-full px-4 py-3 rounded-xl border bg-slate-50 dark:bg-slate-950 dark:border-slate-800 text-sm font-mono"
+                    />
+                  </div>
+                  {configSavedSuccess && (
+                    <div className="p-3 rounded-xl bg-emerald-500/15 text-emerald-600 text-xs font-bold">
+                      Backend configuration saved successfully!
+                    </div>
+                  )}
+                  <button
+                    type="button"
+                    onClick={handleSaveConfig}
+                    className="px-6 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs"
+                  >
+                    Save Configuration
+                  </button>
+                </div>
+              )}
+            </div>
           </div>
         </div>
       )}
@@ -1457,7 +1488,7 @@ function MainApp() {
 
           <div className="flex flex-wrap items-center justify-center gap-4 text-xs font-medium">
             {legalPages && Object.keys(legalPages).map(key => (
-              <button 
+              <button
                 key={key}
                 onClick={() => { setActiveLegalKey(key); setActiveTab('legal'); }}
                 className="hover:text-emerald-600 transition capitalize"
@@ -1465,7 +1496,7 @@ function MainApp() {
                 {key}
               </button>
             ))}
-            <button 
+            <button
               onClick={() => setActiveTab('apk')}
               className="hover:text-emerald-600 transition text-emerald-600 font-bold"
             >
@@ -1474,7 +1505,7 @@ function MainApp() {
           </div>
 
           <div className="flex items-center gap-3">
-            <button 
+            <button
               onClick={() => setShowAdminLoginModal(true)}
               className="px-3 py-1.5 rounded-xl bg-slate-200 dark:bg-slate-800 hover:bg-emerald-600 hover:text-white text-xs font-semibold transition flex items-center gap-1.5"
             >
