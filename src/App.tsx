@@ -3,7 +3,7 @@ import {
   BookOpen, Search, Bookmark, BookmarkCheck, Share2, Sun, Moon,
   Shield, Edit3, Save, X, ArrowLeft, CheckCircle2, AlertCircle,
   LogOut, Clock, Calendar, ChevronRight, ImagePlus, Home, Menu,
-  ScrollText, Languages, HelpCircle, BookMarked, Mosque, Sparkles,
+  ScrollText, Languages, HelpCircle, BookMarked, Landmark, Sparkles,
   Heart, Car, Activity, Eye, Smile, Compass, Sunrise, ShieldAlert,
   MoonStar, Utensils, Users, Baby, FileText, Crown,
   Globe, Layers, Rocket, Star, Flame, Droplets, Scale, Award, Send
@@ -199,7 +199,7 @@ function renderIcon(k: string) {
   const map: Record<string, React.ReactNode> = {
     scroll: <ScrollText className={c} />, languages: <Languages className={c} />,
     help: <HelpCircle className={c} />, book: <BookOpen className={c} />,
-    mosque: <Mosque className={c} />, sparkles: <Sparkles className={c} />,
+    mosque: <Landmark className={c} />, sparkles: <Sparkles className={c} />,
     bookmarked: <BookMarked className={c} />, scale: <Scale className={c} />,
     users: <Users className={c} />, car: <Car className={c} />,
     heart: <Heart className={c} />, activity: <Activity className={c} />,
