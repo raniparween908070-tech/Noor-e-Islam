@@ -8,4 +8,4 @@ binding = "ASSETS"
 
 [[kv_namespaces]]
 binding = "PAGES_KV"
-id = "YOUR_KV_NAMESPACE_ID"
+id = "9de3cdb5b0a243c98f4ebfeef17f0423"
