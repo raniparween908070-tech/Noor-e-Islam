@@ -1,0 +1,11 @@
+name = "noor-e-islam"
+main = "worker.js"
+compatibility_date = "2026-12-03"
+
+[assets]
+directory = "./dist"
+binding = "ASSETS"
+
+[[kv_namespaces]]
+binding = "PAGES_KV"
+id = "YOUR_KV_NAMESPACE_ID"
