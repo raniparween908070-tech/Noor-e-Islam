@@ -1,13 +1,17 @@
 /**
- * Noor-e-Hikmah - Cloudflare Worker Backend (worker.js)
- * KV Namespace: STORIES_KV
- * Secret Environment Variable: ADMIN_KEY
+ * Ummat-e-Nabi / Noor-e-Hikmah - Cloudflare Worker Backend (worker.js)
+ * Primary KV Binding: PAGES_KV (with STORIES_KV fallback)
  */
+
+function getKV(env) {
+  return env.PAGES_KV || env.STORIES_KV;
+}
 
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
     const path = url.pathname;
+    const kv = getKV(env);
 
     const corsHeaders = {
       "Access-Control-Allow-Origin": "*",
@@ -20,21 +24,49 @@ export default {
     }
 
     try {
-      // 1. GET /api/bootstrap - Public: Returns ONLY PUBLISHED stories index summaries & legal pages
-      if (path === "/api/bootstrap" && request.method === "GET") {
-        let indexData = await env.STORIES_KV.get("story_index", "json");
-        if (!indexData) {
-          indexData = getDefaultStoriesIndex();
-          await env.STORIES_KV.put("story_index", JSON.stringify(indexData));
+      // 0. GET / POST /api/data - Full site state (all 63 boxes topics, stories, legal) in KV
+      if (path === "/api/data") {
+        if (!kv) {
+          return jsonResponse({ error: "KV namespace binding (PAGES_KV) not found" }, 500, corsHeaders);
         }
 
-        // Filter ONLY published stories for public users
+        if (request.method === "GET") {
+          const saved = await kv.get("ummat_site_data", "json");
+          return jsonResponse(
+            saved || { topics: {}, stories: [], legal: getDefaultLegalPages() },
+            200,
+            corsHeaders
+          );
+        }
+
+        if (request.method === "POST") {
+          const payload = await request.json();
+          const cleanData = {
+            topics: payload && typeof payload.topics === "object" && payload.topics !== null ? payload.topics : {},
+            stories: Array.isArray(payload?.stories) ? payload.stories : [],
+            legal: payload && typeof payload.legal === "object" && payload.legal !== null ? payload.legal : getDefaultLegalPages(),
+          };
+          await kv.put("ummat_site_data", JSON.stringify(cleanData));
+          return jsonResponse({ success: true }, 200, corsHeaders);
+        }
+      }
+
+      // 1. GET /api/bootstrap - Public: Returns published stories index summaries & legal pages
+      if (path === "/api/bootstrap" && request.method === "GET") {
+        if (!kv) {
+          return jsonResponse({ stories: [], pages: getDefaultLegalPages() }, 200, corsHeaders);
+        }
+
+        let indexData = await kv.get("story_index", "json");
+        if (!Array.isArray(indexData)) {
+          indexData = [];
+        }
+
         const publishedStories = indexData.filter((s) => s.status === "published");
 
-        let pagesData = await env.STORIES_KV.get("legal_pages", "json");
+        let pagesData = await kv.get("legal_pages", "json");
         if (!pagesData) {
           pagesData = getDefaultLegalPages();
-          await env.STORIES_KV.put("legal_pages", JSON.stringify(pagesData));
         }
 
         return jsonResponse({ stories: publishedStories, pages: pagesData }, 200, corsHeaders);
@@ -47,7 +79,7 @@ export default {
           return jsonResponse({ error: "Story ID is required" }, 400, corsHeaders);
         }
 
-        const storyBody = await env.STORIES_KV.get(`story_body_${id}`, "json");
+        const storyBody = await kv.get(`story_body_${id}`, "json");
         if (!storyBody) {
           return jsonResponse({ error: "Story not found" }, 404, corsHeaders);
         }
@@ -55,8 +87,11 @@ export default {
         return jsonResponse(storyBody, 200, corsHeaders);
       }
 
-      // 3. POST /api/admin/verify - Verifies Admin API Key
+      // 3. POST /api/admin/verify - Verifies Admin API Key (if ADMIN_KEY is set)
       if (path === "/api/admin/verify" && request.method === "POST") {
+        if (!env.ADMIN_KEY) {
+          return jsonResponse({ success: true, message: "Authorized" }, 200, corsHeaders);
+        }
         const authHeader = request.headers.get("Authorization");
         const token = authHeader && authHeader.startsWith("Bearer ") ? authHeader.substring(7) : null;
 
@@ -73,7 +108,7 @@ export default {
           return jsonResponse({ error: "Unauthorized" }, 401, corsHeaders);
         }
 
-        let indexData = await env.STORIES_KV.get("story_index", "json") || getDefaultStoriesIndex();
+        const indexData = (kv && (await kv.get("story_index", "json"))) || [];
         return jsonResponse({ stories: indexData }, 200, corsHeaders);
       }
 
@@ -84,7 +119,7 @@ export default {
         }
 
         const data = await request.json();
-        const { id, title, category, excerpt, content, status } = data;
+        const { id, title, category, excerpt, content, status, imageUrl } = data;
 
         if (!title || !category || !content) {
           return jsonResponse({ error: "Title, category, and content are required" }, 400, corsHeaders);
@@ -107,11 +142,12 @@ export default {
           readTime,
           publishedAt,
           status: storyStatus,
+          imageUrl: imageUrl || undefined,
         };
 
-        await env.STORIES_KV.put(`story_body_${storyId}`, JSON.stringify(fullStory));
+        await kv.put(`story_body_${storyId}`, JSON.stringify(fullStory));
 
-        let indexData = await env.STORIES_KV.get("story_index", "json") || [];
+        let indexData = (await kv.get("story_index", "json")) || [];
         const existingIndex = indexData.findIndex((s) => s.id === storyId);
         const summary = {
           id: storyId,
@@ -121,6 +157,7 @@ export default {
           readTime,
           publishedAt,
           status: storyStatus,
+          imageUrl: imageUrl || undefined,
         };
 
         if (existingIndex >= 0) {
@@ -129,7 +166,7 @@ export default {
           indexData.unshift(summary);
         }
 
-        await env.STORIES_KV.put("story_index", JSON.stringify(indexData));
+        await kv.put("story_index", JSON.stringify(indexData));
 
         return jsonResponse({ success: true, story: summary }, 200, corsHeaders);
       }
@@ -145,11 +182,11 @@ export default {
           return jsonResponse({ error: "Story ID is required" }, 400, corsHeaders);
         }
 
-        await env.STORIES_KV.delete(`story_body_${id}`);
+        await kv.delete(`story_body_${id}`);
 
-        let indexData = await env.STORIES_KV.get("story_index", "json") || [];
+        let indexData = (await kv.get("story_index", "json")) || [];
         indexData = indexData.filter((s) => s.id !== id);
-        await env.STORIES_KV.put("story_index", JSON.stringify(indexData));
+        await kv.put("story_index", JSON.stringify(indexData));
 
         return jsonResponse({ success: true }, 200, corsHeaders);
       }
@@ -161,20 +198,25 @@ export default {
         }
 
         const pages = await request.json();
-        await env.STORIES_KV.put("legal_pages", JSON.stringify(pages));
+        await kv.put("legal_pages", JSON.stringify(pages));
 
         return jsonResponse({ success: true, pages }, 200, corsHeaders);
       }
 
-      return jsonResponse({ error: "Not Found" }, 404, corsHeaders);
+      // Serve static frontend assets (Vite dist) for all other routes
+      if (env.ASSETS) {
+        return env.ASSETS.fetch(request);
+      }
 
+      return jsonResponse({ error: "Not Found" }, 404, corsHeaders);
     } catch (err) {
       return jsonResponse({ error: err.message || "Internal Server Error" }, 500, corsHeaders);
     }
-  }
+  },
 };
 
 function verifyAuth(request, adminKey) {
+  if (!adminKey) return true;
   const authHeader = request.headers.get("Authorization");
   const token = authHeader && authHeader.startsWith("Bearer ") ? authHeader.substring(7) : null;
   return token && token === adminKey;
@@ -191,83 +233,40 @@ function jsonResponse(data, status = 200, corsHeaders = {}) {
 }
 
 function generateId(title) {
-  return title
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/(^-|-$)/g, "") + "-" + Math.floor(Math.random() * 1000);
-}
-
-function getDefaultStoriesIndex() {
-  return [
-    {
-      id: "patience-of-ayub",
-      title: "The Unwavering Patience of Prophet Ayyub (Job)",
-      category: "Prophets",
-      excerpt: "An inspiring account of profound trials, immense physical suffering, and absolute steadfast trust in Allah's divine mercy.",
-      readTime: "7 min read",
-      publishedAt: "2026-01-15",
-      status: "published"
-    },
-    {
-      id: "abu-bakr-generosity",
-      title: "Abu Bakr As-Siddiq and the Midnight Charity",
-      category: "Sahaba",
-      excerpt: "How the truthful companion secretly tended to the blind and elderly widow under the cover of night, teaching us true sincerity.",
-      readTime: "6 min read",
-      publishedAt: "2026-01-18",
-      status: "published"
-    },
-    {
-      id: "power-of-ikhlas",
-      title: "The Merchant and the Hidden Sincerity",
-      category: "Moral Hikmah",
-      excerpt: "A timeless parable about intention (Niyyah), purity of heart, and why deeds are judged solely by what is inside the chest.",
-      readTime: "5 min read",
-      publishedAt: "2026-01-20",
-      status: "published"
-    },
-    {
-      id: "covenants-of-prophet",
-      title: "The Charter of Medina and Universal Harmony",
-      category: "Islamic History",
-      excerpt: "Examining the visionary leadership of Prophet Muhammad (PBUH) in establishing peace, justice, and community welfare.",
-      readTime: "8 min read",
-      publishedAt: "2026-02-01",
-      status: "published"
-    },
-    {
-      id: "respecting-parents",
-      title: "Uwais Al-Qarni: The Pride of Dutiful Sons",
-      category: "Akhlaq",
-      excerpt: "A heartwarming biographical glimpse of a blessed tabi'i whose immense devotion to his mother earned him the highest spiritual status.",
-      readTime: "6 min read",
-      publishedAt: "2026-02-10",
-      status: "published"
-    }
-  ];
+  return (
+    title
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/(^-|-$)/g, "") +
+    "-" +
+    Math.floor(Math.random() * 1000)
+  );
 }
 
 function getDefaultLegalPages() {
   return {
-    about: {
-      title: "About Noor-e-Hikmah",
-      content: "Noor-e-Hikmah (Light of Wisdom) is a dedicated digital sanctuary for authentic Islamic stories, biographical accounts of the Prophets and Sahaba, moral fables (Hikmah), and character-building (Akhlaq) insights. Designed for mobile readers and APK wrappers, our mission is to illuminate hearts with timeless Islamic wisdom, fostering reflection, gratitude, and spiritual growth in daily life."
+    "about-us": {
+      title: "About Us",
+      content:
+        "Authentic Islamic stories, duas, hadees, and reflections curated for mobile readers in a clean reading layout.",
     },
-    contact: {
+    "contact-us": {
       title: "Contact Us",
-      content: "We welcome your feedback, story contributions, questions, and collaboration inquiries. Reach out to our editorial team at support@noorehikmah.app or via our official community portals. May Allah bless your efforts in spreading knowledge."
+      content: "Reach out to our editorial team for feedback, story submissions, or inquiries.",
     },
-    privacy: {
+    "privacy-policy": {
       title: "Privacy Policy",
-      content: "Noor-e-Hikmah respects your personal privacy. We do not collect invasive personal tracking data. Any bookmarks, reading history, or preferences are stored securely on your local device (localStorage). Admin authentication keys are handled securely and never exposed."
+      content:
+        "Bookmarks and reading preferences are stored locally, while published content is served cleanly without invasive tracking.",
+    },
+    "terms-and-conditions": {
+      title: "Terms and Conditions",
+      content: "Content is provided for personal, educational, and spiritual reading.",
     },
     disclaimer: {
       title: "Disclaimer",
-      content: "All stories and historical narratives are curated from authentic Islamic scholarly traditions and classical texts. While every effort is made to maintain factual accuracy, readers are encouraged to consult qualified scholars for detailed jurisprudence and theological verdicts."
+      content:
+        "Consult qualified scholars for specific religious rulings and detailed jurisprudence.",
     },
-    terms: {
-      title: "Terms and Conditions",
-      content: "By using the Noor-e-Hikmah app or web portal, you agree to use our curated content for personal, educational, and spiritual enrichment. Reproduction of full stories for commercial distribution requires prior authorization."
-    }
   };
 }
