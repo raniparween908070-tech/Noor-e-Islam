@@ -7,9 +7,8 @@ import React, { useState, useEffect, useRef } from 'react';
 import {
   BookOpen, Search, Bookmark, BookmarkCheck, Share2, Sun, Moon,
   Shield, Edit3, Save, X, ArrowLeft, CheckCircle2, AlertCircle,
-  Smartphone, LogOut, Clock, Calendar, ChevronRight, Upload, RefreshCw, HelpCircle, ImagePlus, Home, Sparkles
+  LogOut, Clock, Calendar, ChevronRight, ImagePlus, Home
 } from 'lucide-react';
-import sawalDataJson from '../public/islamic-sawal-jawab-1.json';
 
 interface StorySummary {
   id: string;
@@ -27,15 +26,6 @@ interface StoryFull extends StorySummary {
   wordCount?: number;
 }
 
-interface SawalJawabItem {
-  id: number;
-  category: string;
-  reference: string;
-  question: string;
-  answer: string;
-  samajh_urdu?: string;
-}
-
 interface LegalPages {
   [key: string]: {
     title: string;
@@ -44,10 +34,6 @@ interface LegalPages {
 }
 
 const CATEGORIES = ['All', 'Prophets', 'Sahaba', 'Moral Hikmah', 'Islamic History', 'Akhlaq'];
-
-const DEFAULT_STORIES: StorySummary[] = [];
-
-const DEFAULT_STORIES_FULL: Record<string, StoryFull> = {};
 
 const DEFAULT_LEGAL_PAGES: LegalPages = {
   'about-us': {
@@ -109,7 +95,7 @@ export default function App() {
     }
   });
 
-  const [view, setView] = useState<'home' | 'story' | 'legal' | 'admin' | 'sawal' | 'sawal1'>('home');
+  const [view, setView] = useState<'home' | 'story' | 'legal' | 'admin'>('home');
   const [stories, setStories] = useState<StorySummary[]>([]);
   const [currentStory, setCurrentStory] = useState<StoryFull | null>(null);
   const [loadingStories, setLoadingStories] = useState<boolean>(true);
@@ -130,20 +116,6 @@ export default function App() {
 
   const [currentLegalSlug, setCurrentLegalSlug] = useState<string>('about-us');
   const [legalPages, setLegalPages] = useState<LegalPages>({});
-
-  // 250 Din Ki Khubsurat Baate State
-  const [sawalList, setSawalList] = useState<SawalJawabItem[]>([]);
-  const [loadingSawal, setLoadingSawal] = useState<boolean>(false);
-  const [sawalError, setSawalError] = useState<string>('');
-  const [sawalSearch, setSawalSearch] = useState<string>('');
-  const [expandedSawalIds, setExpandedSawalIds] = useState<number[]>([1]);
-
-  // Din Ki Khubsurat Baate 1 State
-  const [sawal1List, setSawal1List] = useState<SawalJawabItem[]>([]);
-  const [loadingSawal1, setLoadingSawal1] = useState<boolean>(false);
-  const [sawal1Error, setSawal1Error] = useState<string>('');
-  const [sawal1Search, setSawal1Search] = useState<string>('');
-  const [expandedSawal1Ids, setExpandedSawal1Ids] = useState<number[]>([1]);
 
   // Admin State
   const [adminToken, setAdminToken] = useState<string>(() => {
@@ -206,16 +178,6 @@ export default function App() {
     setShowBookmarksOnly(false);
     setSelectedCategory('All');
     setSearchQuery('');
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  };
-
-  const openSawalView = () => {
-    setView('sawal');
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  };
-
-  const openSawal1View = () => {
-    setView('sawal1');
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
@@ -290,120 +252,10 @@ export default function App() {
     }
   };
 
-  const normalizeSawalItems = (rawData: unknown, defaultCategory: string): SawalJawabItem[] => {
-    if (!Array.isArray(rawData)) return [];
-    return rawData
-      .filter((item): item is Record<string, unknown> => Boolean(item && typeof item === 'object'))
-      .map((item, idx) => ({
-        id: typeof item.id === 'number' ? item.id : idx + 1,
-        category: typeof item.category === 'string' && item.category.trim() ? item.category : defaultCategory,
-        reference: typeof item.reference === 'string' ? item.reference : '',
-        question: typeof item.question === 'string' ? item.question : '',
-        answer: typeof item.answer === 'string' ? item.answer : '',
-        samajh_urdu: typeof item.samajh_urdu === 'string' ? item.samajh_urdu : ''
-      }))
-      .filter((item) => item.question.trim().length > 0 && item.answer.trim().length > 0);
-  };
-
-  const loadSawalJawabData = async () => {
-    setLoadingSawal(true);
-    setSawalError('');
-    try {
-      let normalized: SawalJawabItem[] = [];
-
-      try {
-        const res = await fetch('/250-din-khubsurat-baate.json', { cache: 'no-store' });
-        if (res.ok) {
-          const jsonText = await res.text();
-          const parsed = JSON.parse(jsonText);
-          normalized = normalizeSawalItems(parsed, '250 Din Ki Khubsurat Baate');
-        }
-      } catch {
-        // ignore and fallback
-      }
-
-      if (normalized.length === 0) {
-        normalized = normalizeSawalItems(sawalDataJson, '250 Din Ki Khubsurat Baate');
-      }
-
-      if (normalized.length === 0) {
-        throw new Error('JSON data khali hai ya format sahi nahi hai.');
-      }
-
-      setSawalList(normalized);
-      setExpandedSawalIds([normalized[0].id]);
-    } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : '250 Din Ki Khubsurat Baate data load nahi ho saka.';
-      setSawalError(msg);
-      setSawalList([]);
-    } finally {
-      setLoadingSawal(false);
-    }
-  };
-
-  const loadSawal1Data = async () => {
-    setLoadingSawal1(true);
-    setSawal1Error('');
-    try {
-      let normalized: SawalJawabItem[] = [];
-
-      try {
-        const res = await fetch('/250-din-khubsurat-baate1.json', { cache: 'no-store' });
-        if (res.ok) {
-          const jsonText = await res.text();
-          const parsed = JSON.parse(jsonText);
-          normalized = normalizeSawalItems(parsed, 'Din Ki Khubsurat Baate 1');
-        }
-      } catch {
-        // ignore and fallback
-      }
-
-      if (normalized.length === 0) {
-        normalized = normalizeSawalItems(sawalDataJson, 'Din Ki Khubsurat Baate 1');
-      }
-
-      if (normalized.length === 0) {
-        throw new Error('Din Ki Khubsurat Baate 1 JSON data khali hai ya format sahi nahi hai.');
-      }
-
-      setSawal1List(normalized);
-      setExpandedSawal1Ids([normalized[0].id]);
-    } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Din Ki Khubsurat Baate 1 data load nahi ho saka.';
-      setSawal1Error(msg);
-      setSawal1List([]);
-    } finally {
-      setLoadingSawal1(false);
-    }
-  };
-
-  const toggleSawalExpand = (id: number) => {
-    setExpandedSawalIds((prev) =>
-      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
-    );
-  };
-
-  const toggleSawal1Expand = (id: number) => {
-    setExpandedSawal1Ids((prev) =>
-      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
-    );
-  };
-
   useEffect(() => {
     fetchStories();
     fetchLegalPages();
-    loadSawalJawabData();
-    loadSawal1Data();
   }, []);
-
-  useEffect(() => {
-    if (view === 'sawal' && sawalList.length === 0 && !loadingSawal) {
-      loadSawalJawabData();
-    }
-    if (view === 'sawal1' && sawal1List.length === 0 && !loadingSawal1) {
-      loadSawal1Data();
-    }
-  }, [view]);
 
   useEffect(() => {
     const page = legalPages[editLegalSlug] || DEFAULT_LEGAL_PAGES[editLegalSlug];
@@ -770,28 +622,6 @@ export default function App() {
     return true;
   });
 
-  const filteredSawalList = sawalList.filter((item) => {
-    if (!sawalSearch.trim()) return true;
-    const q = sawalSearch.toLowerCase();
-    return (
-      item.question.toLowerCase().includes(q) ||
-      item.answer.toLowerCase().includes(q) ||
-      item.reference.toLowerCase().includes(q) ||
-      (item.samajh_urdu && item.samajh_urdu.toLowerCase().includes(q))
-    );
-  });
-
-  const filteredSawal1List = sawal1List.filter((item) => {
-    if (!sawal1Search.trim()) return true;
-    const q = sawal1Search.toLowerCase();
-    return (
-      item.question.toLowerCase().includes(q) ||
-      item.answer.toLowerCase().includes(q) ||
-      item.reference.toLowerCase().includes(q) ||
-      (item.samajh_urdu && item.samajh_urdu.toLowerCase().includes(q))
-    );
-  });
-
   const activeLegalPage = legalPages[currentLegalSlug] || DEFAULT_LEGAL_PAGES[currentLegalSlug];
   const liveWordCount = contentInput.trim() ? contentInput.trim().split(/\s+/).filter(Boolean).length : 0;
 
@@ -890,66 +720,6 @@ export default function App() {
 
             <button
               type="button"
-              onClick={openSawalView}
-              className={`inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium border transition-colors shrink-0 ${
-                view === 'sawal'
-                  ? darkMode
-                    ? 'bg-emerald-900/70 text-emerald-200 border-emerald-700'
-                    : 'bg-[#14532D] text-white border-[#14532D]'
-                  : darkMode
-                  ? 'bg-stone-900/80 text-stone-300 border-stone-700 hover:bg-stone-800'
-                  : 'bg-white text-stone-700 border-stone-200 hover:bg-stone-100'
-              }`}
-            >
-              <Sparkles className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
-              <span>250 Din Ki Khubsurat Baate</span>
-              {sawalList.length > 0 && (
-                <span
-                  className={`text-[11px] px-1.5 py-0.2 rounded-full ${
-                    view === 'sawal'
-                      ? 'bg-white/20 text-white'
-                      : darkMode
-                      ? 'bg-stone-800 text-stone-300'
-                      : 'bg-stone-100 text-stone-600'
-                  }`}
-                >
-                  {sawalList.length}
-                </span>
-              )}
-            </button>
-
-            <button
-              type="button"
-              onClick={openSawal1View}
-              className={`inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium border transition-colors shrink-0 ${
-                view === 'sawal1'
-                  ? darkMode
-                    ? 'bg-emerald-900/70 text-emerald-200 border-emerald-700'
-                    : 'bg-[#14532D] text-white border-[#14532D]'
-                  : darkMode
-                  ? 'bg-stone-900/80 text-stone-300 border-stone-700 hover:bg-stone-800'
-                  : 'bg-white text-stone-700 border-stone-200 hover:bg-stone-100'
-              }`}
-            >
-              <Sparkles className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
-              <span>Din Ki Khubsurat Baate 1</span>
-              {sawal1List.length > 0 && (
-                <span
-                  className={`text-[11px] px-1.5 py-0.2 rounded-full ${
-                    view === 'sawal1'
-                      ? 'bg-white/20 text-white'
-                      : darkMode
-                      ? 'bg-stone-800 text-stone-300'
-                      : 'bg-stone-100 text-stone-600'
-                  }`}
-                >
-                  {sawal1List.length}
-                </span>
-              )}
-            </button>
-
-            <button
-              type="button"
               onClick={() => {
                 setView('home');
                 setShowBookmarksOnly((prev) => !prev);
@@ -1030,37 +800,6 @@ export default function App() {
                   Read thoughtful stories drawn from prophetic journeys, noble companions,
                   moral reflections, and Islamic history—crafted for calm, focused reading.
                 </p>
-
-                {/* Quick Link Cards */}
-                <div className="flex flex-wrap gap-3 mb-6">
-                  <button
-                    type="button"
-                    onClick={openSawalView}
-                    className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold border transition-colors ${
-                      darkMode
-                        ? 'bg-emerald-950/70 text-emerald-200 border-emerald-800/70 hover:bg-emerald-900/70'
-                        : 'bg-white text-[#14532D] border-emerald-200 hover:bg-emerald-50'
-                    }`}
-                  >
-                    <Sparkles className="w-4 h-4" />
-                    <span>250 Din Ki Khubsurat Baate</span>
-                    <ChevronRight className="w-4 h-4" />
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={openSawal1View}
-                    className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold border transition-colors ${
-                      darkMode
-                        ? 'bg-emerald-950/70 text-emerald-200 border-emerald-800/70 hover:bg-emerald-900/70'
-                        : 'bg-white text-[#14532D] border-emerald-200 hover:bg-emerald-50'
-                    }`}
-                  >
-                    <Sparkles className="w-4 h-4" />
-                    <span>Din Ki Khubsurat Baate 1</span>
-                    <ChevronRight className="w-4 h-4" />
-                  </button>
-                </div>
 
                 {/* Search Input */}
                 <div className="relative">
@@ -1313,429 +1052,7 @@ export default function App() {
           </div>
         )}
 
-        {/* VIEW 2: 250 DIN KI KHUBSURAT BAATE */}
-        {view === 'sawal' && (
-          <div className="max-w-3xl mx-auto">
-            <div className="flex items-center justify-between gap-3 mb-6 flex-wrap">
-              <button
-                type="button"
-                onClick={goHome}
-                className={`inline-flex items-center gap-2 text-sm font-medium px-3.5 py-2 rounded-xl border transition-colors ${
-                  darkMode
-                    ? 'bg-stone-900 border-stone-700 text-stone-200 hover:bg-stone-800'
-                    : 'bg-white border-stone-200 text-stone-700 hover:bg-stone-100'
-                }`}
-              >
-                <ArrowLeft className="w-4 h-4" />
-                <span>Back to Home</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={loadSawalJawabData}
-                className={`inline-flex items-center gap-1.5 text-xs font-medium px-3 py-2 rounded-xl border transition-colors ${
-                  darkMode
-                    ? 'bg-stone-900 border-stone-700 text-stone-300 hover:bg-stone-800'
-                    : 'bg-white border-stone-200 text-stone-600 hover:bg-stone-100'
-                }`}
-              >
-                <RefreshCw className={`w-3.5 h-3.5 ${loadingSawal ? 'animate-spin' : ''}`} />
-                <span>Reload List</span>
-              </button>
-            </div>
-
-            <div
-              className={`rounded-2xl p-6 sm:p-8 border mb-6 ${
-                darkMode
-                  ? 'bg-[#161918] border-stone-800'
-                  : 'bg-white border-stone-200'
-              }`}
-            >
-              <div
-                className={`inline-flex items-center gap-1.5 text-xs font-medium px-3 py-1 rounded-full mb-3 border ${
-                  darkMode
-                    ? 'bg-emerald-950/80 text-emerald-300 border-emerald-800/60'
-                    : 'bg-emerald-50 text-[#14532D] border-emerald-200'
-                }`}
-              >
-                <HelpCircle className="w-3.5 h-3.5" />
-                <span>Quran &amp; Hadith — Hindi</span>
-              </div>
-              <h1 className="font-serif text-2xl sm:text-4xl font-bold mb-2">
-                250 Din Ki Khubsurat Baate
-              </h1>
-              <p
-                className={`text-sm mb-5 ${
-                  darkMode ? 'text-stone-400' : 'text-stone-600'
-                }`}
-              >
-                Title par tap karein aur poori Quran/Hadith baat aur Urdu samajh dekhein.
-              </p>
-
-              <div className="relative">
-                <Search
-                  className={`w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 ${
-                    darkMode ? 'text-stone-400' : 'text-stone-400'
-                  }`}
-                />
-                <input
-                  type="text"
-                  value={sawalSearch}
-                  onChange={(e) => setSawalSearch(e.target.value)}
-                  placeholder="Din, title, hadith ya hawala search karein..."
-                  className={`w-full pl-10 pr-9 py-2.5 rounded-xl text-sm border focus:outline-none focus:ring-2 ${
-                    darkMode
-                      ? 'bg-stone-900 border-stone-700 text-stone-100 placeholder-stone-500 focus:ring-emerald-700'
-                      : 'bg-[#FAF8F5] border-stone-200 text-stone-900 placeholder-stone-400 focus:ring-[#14532D]/20'
-                  }`}
-                />
-                {sawalSearch && (
-                  <button
-                    type="button"
-                    onClick={() => setSawalSearch('')}
-                    aria-label="Clear search"
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-stone-400 hover:text-stone-600"
-                  >
-                    <X className="w-4 h-4" />
-                  </button>
-                )}
-              </div>
-            </div>
-
-            {loadingSawal ? (
-              <div className="space-y-3">
-                {[1, 2, 3, 4].map((n) => (
-                  <div
-                    key={n}
-                    className={`h-16 rounded-2xl border animate-pulse ${
-                      darkMode ? 'bg-stone-900/60 border-stone-800' : 'bg-white border-stone-200'
-                    }`}
-                  />
-                ))}
-              </div>
-            ) : sawalError ? (
-              <div
-                className={`rounded-2xl p-6 border text-center ${
-                  darkMode ? 'bg-red-950/30 border-red-900/60 text-red-200' : 'bg-red-50 border-red-200 text-red-800'
-                }`}
-              >
-                <p className="font-semibold mb-2">Data Load Error</p>
-                <p className="text-sm mb-4">{sawalError}</p>
-                <button
-                  type="button"
-                  onClick={loadSawalJawabData}
-                  className="px-4 py-2 rounded-xl text-sm font-medium bg-[#14532D] text-white"
-                >
-                  Dobara Try Karein
-                </button>
-              </div>
-            ) : filteredSawalList.length === 0 ? (
-              <div
-                className={`rounded-2xl p-10 border text-center ${
-                  darkMode ? 'bg-[#161918] border-stone-800' : 'bg-white border-stone-200'
-                }`}
-              >
-                <p className="font-serif text-lg font-semibold mb-1">Koi baat nahi mili</p>
-                <p className={`text-sm ${darkMode ? 'text-stone-400' : 'text-stone-500'}`}>
-                  Koi doosra shabd ya din number likh kar search karein.
-                </p>
-              </div>
-            ) : (
-              <div className="space-y-3">
-                {filteredSawalList.map((item) => {
-                  const isOpen = expandedSawalIds.includes(item.id);
-                  return (
-                    <div
-                      key={item.id}
-                      className={`rounded-2xl border overflow-hidden transition-colors ${
-                        darkMode
-                          ? 'bg-[#161918] border-stone-800'
-                          : 'bg-white border-stone-200'
-                      }`}
-                    >
-                      <button
-                        type="button"
-                        onClick={() => toggleSawalExpand(item.id)}
-                        className="w-full px-5 py-4 text-left flex items-center justify-between gap-4"
-                      >
-                        <div className="flex items-center gap-3 min-w-0">
-                          <span
-                            className={`text-xs font-bold px-2.5 py-1 rounded-lg shrink-0 ${
-                              darkMode
-                                ? 'bg-emerald-950 text-emerald-300 border border-emerald-800/60'
-                                : 'bg-emerald-50 text-[#14532D] border border-emerald-200'
-                            }`}
-                          >
-                            #{item.id}
-                          </span>
-                          <span className="font-serif font-bold text-base sm:text-lg leading-snug">
-                            {item.question}
-                          </span>
-                        </div>
-                        <ChevronRight
-                          className={`w-4 h-4 shrink-0 transition-transform duration-200 ${
-                            isOpen ? 'rotate-90 text-emerald-600 dark:text-emerald-400' : 'text-stone-400'
-                          }`}
-                        />
-                      </button>
-
-                      {isOpen && (
-                        <div
-                          className={`px-5 pb-5 pt-3 border-t space-y-3 ${
-                            darkMode
-                              ? 'border-stone-800/80 text-stone-200'
-                              : 'border-stone-100 text-stone-800'
-                          }`}
-                        >
-                          {item.reference && (
-                            <p
-                              className={`text-xs font-semibold ${
-                                darkMode ? 'text-amber-300' : 'text-amber-800'
-                              }`}
-                            >
-                              Hawala: {item.reference}
-                            </p>
-                          )}
-                          <p className="text-sm sm:text-base leading-relaxed">
-                            {item.answer}
-                          </p>
-                          {item.samajh_urdu && (
-                            <div
-                              dir="rtl"
-                              className={`p-3.5 rounded-xl text-sm leading-relaxed border ${
-                                darkMode
-                                  ? 'bg-stone-900/80 border-stone-800 text-emerald-200'
-                                  : 'bg-[#FAF8F5] border-stone-200/80 text-stone-800'
-                              }`}
-                            >
-                              <span className="block text-xs font-semibold mb-1 opacity-75">
-                                اردو خلاصہ:
-                              </span>
-                              {item.samajh_urdu}
-                            </div>
-                          )}
-                        </div>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-          </div>
-        )}
-
-        {/* VIEW 2B: DIN KI KHUBSURAT BAATE 1 */}
-        {view === 'sawal1' && (
-          <div className="max-w-3xl mx-auto">
-            <div className="flex items-center justify-between gap-3 mb-6 flex-wrap">
-              <button
-                type="button"
-                onClick={goHome}
-                className={`inline-flex items-center gap-2 text-sm font-medium px-3.5 py-2 rounded-xl border transition-colors ${
-                  darkMode
-                    ? 'bg-stone-900 border-stone-700 text-stone-200 hover:bg-stone-800'
-                    : 'bg-white border-stone-200 text-stone-700 hover:bg-stone-100'
-                }`}
-              >
-                <ArrowLeft className="w-4 h-4" />
-                <span>Back to Home</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={loadSawal1Data}
-                className={`inline-flex items-center gap-1.5 text-xs font-medium px-3 py-2 rounded-xl border transition-colors ${
-                  darkMode
-                    ? 'bg-stone-900 border-stone-700 text-stone-300 hover:bg-stone-800'
-                    : 'bg-white border-stone-200 text-stone-600 hover:bg-stone-100'
-                }`}
-              >
-                <RefreshCw className={`w-3.5 h-3.5 ${loadingSawal1 ? 'animate-spin' : ''}`} />
-                <span>Reload List</span>
-              </button>
-            </div>
-
-            <div
-              className={`rounded-2xl p-6 sm:p-8 border mb-6 ${
-                darkMode
-                  ? 'bg-[#161918] border-stone-800'
-                  : 'bg-white border-stone-200'
-              }`}
-            >
-              <div
-                className={`inline-flex items-center gap-1.5 text-xs font-medium px-3 py-1 rounded-full mb-3 border ${
-                  darkMode
-                    ? 'bg-emerald-950/80 text-emerald-300 border-emerald-800/60'
-                    : 'bg-emerald-50 text-[#14532D] border-emerald-200'
-                }`}
-              >
-                <HelpCircle className="w-3.5 h-3.5" />
-                <span>Quran &amp; Hadith — Hindi (Set 1)</span>
-              </div>
-              <h1 className="font-serif text-2xl sm:text-4xl font-bold mb-2">
-                Din Ki Khubsurat Baate 1
-              </h1>
-              <p
-                className={`text-sm mb-5 ${
-                  darkMode ? 'text-stone-400' : 'text-stone-600'
-                }`}
-              >
-                Title par tap karein aur poori baat aur Urdu samajh dekhein.
-              </p>
-
-              <div className="relative">
-                <Search
-                  className={`w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 ${
-                    darkMode ? 'text-stone-400' : 'text-stone-400'
-                  }`}
-                />
-                <input
-                  type="text"
-                  value={sawal1Search}
-                  onChange={(e) => setSawal1Search(e.target.value)}
-                  placeholder="Din, title, hadith ya hawala search karein..."
-                  className={`w-full pl-10 pr-9 py-2.5 rounded-xl text-sm border focus:outline-none focus:ring-2 ${
-                    darkMode
-                      ? 'bg-stone-900 border-stone-700 text-stone-100 placeholder-stone-500 focus:ring-emerald-700'
-                      : 'bg-[#FAF8F5] border-stone-200 text-stone-900 placeholder-stone-400 focus:ring-[#14532D]/20'
-                  }`}
-                />
-                {sawal1Search && (
-                  <button
-                    type="button"
-                    onClick={() => setSawal1Search('')}
-                    aria-label="Clear search"
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-stone-400 hover:text-stone-600"
-                  >
-                    <X className="w-4 h-4" />
-                  </button>
-                )}
-              </div>
-            </div>
-
-            {loadingSawal1 ? (
-              <div className="space-y-3">
-                {[1, 2, 3, 4].map((n) => (
-                  <div
-                    key={n}
-                    className={`h-16 rounded-2xl border animate-pulse ${
-                      darkMode ? 'bg-stone-900/60 border-stone-800' : 'bg-white border-stone-200'
-                    }`}
-                  />
-                ))}
-              </div>
-            ) : sawal1Error ? (
-              <div
-                className={`rounded-2xl p-6 border text-center ${
-                  darkMode ? 'bg-red-950/30 border-red-900/60 text-red-200' : 'bg-red-50 border-red-200 text-red-800'
-                }`}
-              >
-                <p className="font-semibold mb-2">Data Load Error</p>
-                <p className="text-sm mb-4">{sawal1Error}</p>
-                <button
-                  type="button"
-                  onClick={loadSawal1Data}
-                  className="px-4 py-2 rounded-xl text-sm font-medium bg-[#14532D] text-white"
-                >
-                  Dobara Try Karein
-                </button>
-              </div>
-            ) : filteredSawal1List.length === 0 ? (
-              <div
-                className={`rounded-2xl p-10 border text-center ${
-                  darkMode ? 'bg-[#161918] border-stone-800' : 'bg-white border-stone-200'
-                }`}
-              >
-                <p className="font-serif text-lg font-semibold mb-1">Koi baat nahi mili</p>
-                <p className={`text-sm ${darkMode ? 'text-stone-400' : 'text-stone-500'}`}>
-                  Koi doosra shabd ya din number likh kar search karein.
-                </p>
-              </div>
-            ) : (
-              <div className="space-y-3">
-                {filteredSawal1List.map((item) => {
-                  const isOpen = expandedSawal1Ids.includes(item.id);
-                  return (
-                    <div
-                      key={item.id}
-                      className={`rounded-2xl border overflow-hidden transition-colors ${
-                        darkMode
-                          ? 'bg-[#161918] border-stone-800'
-                          : 'bg-white border-stone-200'
-                      }`}
-                    >
-                      <button
-                        type="button"
-                        onClick={() => toggleSawal1Expand(item.id)}
-                        className="w-full px-5 py-4 text-left flex items-center justify-between gap-4"
-                      >
-                        <div className="flex items-center gap-3 min-w-0">
-                          <span
-                            className={`text-xs font-bold px-2.5 py-1 rounded-lg shrink-0 ${
-                              darkMode
-                                ? 'bg-emerald-950 text-emerald-300 border border-emerald-800/60'
-                                : 'bg-emerald-50 text-[#14532D] border border-emerald-200'
-                            }`}
-                          >
-                            #{item.id}
-                          </span>
-                          <span className="font-serif font-bold text-base sm:text-lg leading-snug">
-                            {item.question}
-                          </span>
-                        </div>
-                        <ChevronRight
-                          className={`w-4 h-4 shrink-0 transition-transform duration-200 ${
-                            isOpen ? 'rotate-90 text-emerald-600 dark:text-emerald-400' : 'text-stone-400'
-                          }`}
-                        />
-                      </button>
-
-                      {isOpen && (
-                        <div
-                          className={`px-5 pb-5 pt-3 border-t space-y-3 ${
-                            darkMode
-                              ? 'border-stone-800/80 text-stone-200'
-                              : 'border-stone-100 text-stone-800'
-                          }`}
-                        >
-                          {item.reference && (
-                            <p
-                              className={`text-xs font-semibold ${
-                                darkMode ? 'text-amber-300' : 'text-amber-800'
-                              }`}
-                            >
-                              Hawala: {item.reference}
-                            </p>
-                          )}
-                          <p className="text-sm sm:text-base leading-relaxed">
-                            {item.answer}
-                          </p>
-                          {item.samajh_urdu && (
-                            <div
-                              dir="rtl"
-                              className={`p-3.5 rounded-xl text-sm leading-relaxed border ${
-                                darkMode
-                                  ? 'bg-stone-900/80 border-stone-800 text-emerald-200'
-                                  : 'bg-[#FAF8F5] border-stone-200/80 text-stone-800'
-                              }`}
-                            >
-                              <span className="block text-xs font-semibold mb-1 opacity-75">
-                                اردو خلاصہ:
-                              </span>
-                              {item.samajh_urdu}
-                            </div>
-                          )}
-                        </div>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-          </div>
-        )}
-
-        {/* VIEW 3: STORY READER */}
+        {/* VIEW 2: STORY READER */}
         {view === 'story' && (
           <div className="max-w-3xl mx-auto">
             <div className="flex items-center justify-between gap-3 mb-6">
@@ -1889,7 +1206,7 @@ export default function App() {
           </div>
         )}
 
-        {/* VIEW 4: LEGAL / POLICY PAGES */}
+        {/* VIEW 3: LEGAL / POLICY PAGES */}
         {view === 'legal' && activeLegalPage && (
           <div className="max-w-3xl mx-auto">
             <button
@@ -1926,7 +1243,7 @@ export default function App() {
           </div>
         )}
 
-        {/* VIEW 5: ADMIN CONSOLE */}
+        {/* VIEW 4: ADMIN CONSOLE */}
         {view === 'admin' && (
           <div className="max-w-4xl mx-auto">
             <div className="flex items-center justify-between gap-3 mb-6">
@@ -2385,12 +1702,6 @@ export default function App() {
           <div className="flex items-center flex-wrap justify-center gap-x-5 gap-y-2">
             <button type="button" onClick={goHome} className="hover:underline">
               Home
-            </button>
-            <button type="button" onClick={openSawalView} className="hover:underline">
-              250 Din Ki Khubsurat Baate
-            </button>
-            <button type="button" onClick={openSawal1View} className="hover:underline">
-              Din Ki Khubsurat Baate 1
             </button>
             <button type="button" onClick={() => openLegal('about-us')} className="hover:underline">
               About Us
