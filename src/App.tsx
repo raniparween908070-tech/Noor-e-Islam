@@ -1,8 +1,8 @@
 import React, { useState, useEffect, useRef } from 'react';
 import {
   BookOpen, Search, Bookmark, BookmarkCheck, Share2, Sun, Moon,
-  Shield, Edit3, Save, X, ArrowLeft, CheckCircle2, AlertCircle,
-  LogOut, Clock, Calendar, ChevronRight, ImagePlus, Home, Menu,
+  Shield, Edit3, Save, X, ArrowLeft, CheckCircle2,
+  LogOut, Clock, Calendar, ImagePlus, Home, Menu,
   ScrollText, Languages, HelpCircle, BookMarked, Landmark, Sparkles,
   Heart, Car, Activity, Eye, Smile, Compass, Sunrise, ShieldAlert,
   MoonStar, Utensils, Users, Baby, FileText, Crown,
@@ -217,62 +217,55 @@ function renderIcon(k: string) {
   return map[k] || <BookOpen className={c} />;
 }
 
-function defaultCards(tile: GridTile): TopicCard[] {
-  if (tile.id === 'hadees-hindi' || tile.id === 'hadees-roman') {
-    return [
-      {
-        id: `${tile.id}-1`,
-        subLabel: 'फ़र्ज़ अमल के बारे में',
-        heading: 'इस्लाम की बुनियाद 5 चीज़ों पर है',
-        narrator: 'रसूलुल्लाह (ﷺ) ने फ़रमाया,',
-        bodyHindi: '(1) इस बात की गवाही देना कि अल्लाह के अलावा कोई माबूद नहीं और मुहम्मद (ﷺ) अल्लाह के रसूल हैं। (2) नमाज़ अदा करना। (3) ज़कात देना। (4) हज करना। (5) रमज़ान के रोज़े रखना।',
-        bodyRoman: '(1) Is baat ki gawahi dena ke Allah ke alawa koi mabood nahi aur Muhammad (SAW) Allah ke Rasool hain. (2) Namaz ada karna. (3) Zakat dena. (4) Hajj karna. (5) Ramzan ke roze rakhna.',
-        reference: 'सहीह बुखारी 8'
-      },
-      {
-        id: `${tile.id}-2`,
-        subLabel: 'सुन्नत अमल के बारे में',
-        heading: 'सबसे ज़्यादा बरकत वाला निकाह',
-        narrator: 'आयशा (रज़ि.) से रिवायत है कि रसूलुल्लाह (ﷺ) ने फ़रमाया,',
-        bodyHindi: '“सबसे ज़्यादा बरकत वाला निकाह वह है, जिसमें मेहर, सख़ावत और ख़र्च कम हो।”',
-        bodyRoman: '“Sabse zyada barkat wala nikah woh hai, jisme mehar, sakhawat aur kharch kam ho.”',
-        reference: 'मुस्नद अहमद 24529'
-      }
-    ];
-  }
-  return [
-    {
-      id: `${tile.id}-1`,
-      subLabel: `विषय • ${tile.title}`,
-      heading: `${tile.title} — मुख्य विवरण`,
-      narrator: 'Admin से इस card का text और hawala edit करके save करें:',
-      bodyHindi: `"${tile.title}" से संबंधित विवरण यहाँ लिखें।`,
-      bodyRoman: `"${tile.title}" se mutalliq details yahan likhein.`,
-      reference: 'हवाला / संदर्भ'
-    }
-  ];
+function defaultCards(_tile: GridTile): TopicCard[] {
+  return [];
 }
 
-function autoRoutePost(title: string, content: string, kind: PostType) {
+function detectTopicIdFromText(s: string, kind: PostType): string {
+  if (/safar|सफर|सफ़र/i.test(s)) return 'safar-dua';
+  if (/azan|अज़ान|अजान/i.test(s)) return 'azan-dua';
+  if (/namaz|नमाज़|नमाज/i.test(s)) return 'namaz-tarika';
+  if (/darood|दुरूद|दरूद/i.test(s)) return 'darood-sharif';
+  if (/kalma|कलिमा|कलमा/i.test(s)) return 'kalma-hindi';
+  if (/sajda|सजदा|सज्दा/i.test(s)) return 'sajde-dua';
+  if (/nazar|नज़र|नजर/i.test(s)) return 'nazar-dua';
+  if (/dard|दर्द/i.test(s)) return 'dard-dua';
+  if (/bechain|बेचैनी/i.test(s)) return 'bechaini-dua';
+  if (/qayamat|क़यामत|कयामत/i.test(s)) return 'qayamat-kab-aayegi';
+  if (/dajjal|दज्जाल/i.test(s)) return 'dajjal-ki-haqeeqat';
+  if (/quran|क़ुरआन|कुरान/i.test(s)) return 'quran-taruf';
+  if (/nikah|निकाह/i.test(s)) return 'nikah-masail';
+
+  if (kind === 'dua') return 'bechaini-dua';
+  if (kind === 'hadees') return /[अ-ह]/u.test(s) ? 'hadees-hindi' : 'hadees-roman';
+  if (kind === 'quote') return 'hadees-acchi-baatein';
+  return '';
+}
+
+function autoRoutePost(title: string, content: string, kind: PostType, selectedTopicId: string) {
   const s = `${title} ${content}`.toLowerCase();
   const k =
     kind !== 'auto'
       ? kind
-      : /dua|दुआ|सफर|सजदा|अज़ान/i.test(s) ? 'dua'
+      : /dua|दुआ|सफर|सजदा|अज़ान|नमाज़|नमाज|दुरूद|दरूद|कलमा/i.test(s) ? 'dua'
       : /hadees|हदीस|बुखारी|मुस्लिम/i.test(s) ? 'hadees'
       : /quote|बात|अक़वाल|नसीहत/i.test(s) ? 'quote' : 'story';
 
-  if (k === 'dua') {
-    const id = /safar|सफर/i.test(s) ? 'safar-dua' : /azan|अज़ान/i.test(s) ? 'azan-dua' : 'bechaini-dua';
-    return { isTopic: true, topicId: id, category: 'Akhlaq' };
+  if (selectedTopicId && selectedTopicId !== 'auto-box') {
+    return { isTopic: true, topicId: selectedTopicId, category: 'Akhlaq' };
   }
-  if (k === 'hadees') {
-    return { isTopic: true, topicId: /[अ-ह]/u.test(s) ? 'hadees-hindi' : 'hadees-roman', category: 'Moral Hikmah' };
+
+  const matchedId = detectTopicIdFromText(s, k);
+  if (matchedId) {
+    const cat = k === 'hadees' ? 'Moral Hikmah' : k === 'quote' ? 'Quotes' : 'Akhlaq';
+    return { isTopic: true, topicId: matchedId, category: cat };
   }
-  if (k === 'quote') {
-    return { isTopic: true, topicId: 'hadees-acchi-baatein', category: 'Quotes' };
-  }
-  return { isTopic: false, topicId: '', category: /prophet|nabi|नबी/i.test(s) ? 'Prophets' : 'Moral Hikmah' };
+
+  return {
+    isTopic: false,
+    topicId: '',
+    category: /prophet|nabi|नबी|सहाबा|sahaba/i.test(s) ? 'Prophets' : 'Moral Hikmah'
+  };
 }
 
 const DEFAULT_LEGAL: Record<string, { title: string; content: string }> = {
@@ -318,6 +311,7 @@ export default function App() {
   const [adminTab, setAdminTab] = useState<'publish' | 'stories' | 'topics' | 'legal'>('publish');
   const [editStoryId, setEditStoryId] = useState<string | null>(null);
   const [postType, setPostType] = useState<PostType>('auto');
+  const [publishTargetBox, setPublishTargetBox] = useState<string>('auto-box');
   const [title, setTitle] = useState('');
   const [catInput, setCatInput] = useState('Prophets');
   const [refInput, setRefInput] = useState('');
@@ -416,7 +410,7 @@ export default function App() {
   const handlePublish = (e: React.FormEvent) => {
     e.preventDefault();
     if (!title.trim() || !content.trim()) return notify(false, 'Title aur content likhein');
-    const route = autoRoutePost(title, content, postType);
+    const route = autoRoutePost(title, content, postType, publishTargetBox);
 
     if (!editStoryId && route.isTopic && route.topicId) {
       const t = allTiles.find((x) => x.id === route.topicId) || allTiles[0];
@@ -431,7 +425,7 @@ export default function App() {
       };
       setTopicMap((prev) => ({ ...prev, [t.id]: [card, ...(prev[t.id] || defaultCards(t))] }));
       setTitle(''); setExcerpt(''); setContent(''); setRefInput(''); setImgInput('');
-      notify(true, `"${t.title}" mein publish ho gaya`);
+      notify(true, `"${t.title}" box mein publish ho gaya`);
       setActiveTopic(t); setView('topic');
       return;
     }
@@ -450,7 +444,7 @@ export default function App() {
     };
     setStories((prev) => editStoryId ? prev.map((x) => (x.id === editStoryId ? item : x)) : [item, ...prev]);
     setEditStoryId(null); setTitle(''); setExcerpt(''); setContent(''); setRefInput(''); setImgInput('');
-    notify(true, `"${item.category}" mein publish ho gaya`);
+    notify(true, `"${item.category}" stories mein publish ho gaya`);
   };
 
   const q = search.trim().toLowerCase();
@@ -475,7 +469,7 @@ export default function App() {
         </div>
       )}
 
-      {/* Drawer Menu (Screenshot 4 style) */}
+      {/* Drawer Menu */}
       {drawerOpen && (
         <div className="fixed inset-0 z-50 flex">
           <div className="fixed inset-0 bg-black/40" onClick={() => setDrawerOpen(false)} />
@@ -669,19 +663,25 @@ export default function App() {
 
             <h1 className="font-serif text-2xl sm:text-3xl font-bold mb-5">{activeTopic.title}</h1>
             <div className="space-y-5">
-              {(topicMap[activeTopic.id] || defaultCards(activeTopic)).map((c) => (
-                <div key={c.id}>
-                  <p className="text-xs font-semibold text-stone-500 mb-2">● {c.subLabel}</p>
-                  <div className={`rounded-2xl p-5 sm:p-6 border ${dark ? 'bg-[#171a18] border-stone-800' : 'bg-white border-stone-200'}`}>
-                    <h2 className="font-bold text-lg mb-1">{c.heading}</h2>
-                    <p className="text-xs text-stone-500 mb-3">{c.narrator}</p>
-                    <p className="text-sm sm:text-base leading-relaxed whitespace-pre-line mb-4">{scriptLang === 'hindi' ? c.bodyHindi : c.bodyRoman}</p>
-                    <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#991B1B] dark:text-amber-300">
-                      <span className="w-2 h-2 bg-[#991B1B] dark:bg-amber-300 inline-block" /><span>{c.reference}</span>
+              {(topicMap[activeTopic.id] || defaultCards(activeTopic)).length === 0 ? (
+                <div className={`rounded-2xl p-6 border text-center text-sm text-stone-500 ${dark ? 'bg-[#171a18] border-stone-800' : 'bg-white border-stone-200'}`}>
+                  Is box mein abhi koi post nahi hai. Admin se publish karein.
+                </div>
+              ) : (
+                (topicMap[activeTopic.id] || defaultCards(activeTopic)).map((c) => (
+                  <div key={c.id}>
+                    <p className="text-xs font-semibold text-stone-500 mb-2">● {c.subLabel}</p>
+                    <div className={`rounded-2xl p-5 sm:p-6 border ${dark ? 'bg-[#171a18] border-stone-800' : 'bg-white border-stone-200'}`}>
+                      <h2 className="font-bold text-lg mb-1">{c.heading}</h2>
+                      <p className="text-xs text-stone-500 mb-3">{c.narrator}</p>
+                      <p className="text-sm sm:text-base leading-relaxed whitespace-pre-line mb-4">{scriptLang === 'hindi' ? c.bodyHindi : c.bodyRoman}</p>
+                      <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#991B1B] dark:text-amber-300">
+                        <span className="w-2 h-2 bg-[#991B1B] dark:bg-amber-300 inline-block" /><span>{c.reference}</span>
+                      </div>
                     </div>
                   </div>
-                </div>
-              ))}
+                ))
+              )}
             </div>
           </div>
         )}
@@ -752,16 +752,38 @@ export default function App() {
 
                 {adminTab === 'publish' && (
                   <form onSubmit={handlePublish} className={`rounded-2xl p-6 border space-y-4 ${dark ? 'bg-[#171a18] border-stone-800' : 'bg-white border-stone-200'}`}>
-                    <h2 className="font-serif text-xl font-bold">Publish Anything (Khud Apne Section Mein Jayega)</h2>
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                      <select value={postType} onChange={(e) => setPostType(e.target.value as PostType)} className="px-3 py-2 rounded-xl text-sm border border-stone-300 dark:border-stone-700 bg-transparent">
+                    <h2 className="font-serif text-xl font-bold">Publish Anything (Home Ke Box Ke Hisaab Se)</h2>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <select
+                        value={publishTargetBox}
+                        onChange={(e) => setPublishTargetBox(e.target.value)}
+                        className={`px-3 py-2 rounded-xl text-sm border border-stone-300 dark:border-stone-700 ${dark ? 'bg-stone-900 text-stone-100' : 'bg-white text-stone-900'}`}
+                      >
+                        <option value="auto-box">Auto Detect Box (Khud Chune)</option>
+                        {GRID_SECTIONS.map((sec) => (
+                          <optgroup key={sec.title} label={sec.title}>
+                            {sec.items.map((it) => <option key={it.id} value={it.id}>{it.title}</option>)}
+                          </optgroup>
+                        ))}
+                      </select>
+                      <select
+                        value={postType}
+                        onChange={(e) => setPostType(e.target.value as PostType)}
+                        className={`px-3 py-2 rounded-xl text-sm border border-stone-300 dark:border-stone-700 ${dark ? 'bg-stone-900 text-stone-100' : 'bg-white text-stone-900'}`}
+                      >
                         <option value="auto">Auto Detect</option>
                         <option value="dua">Dua</option>
                         <option value="hadees">Hadees</option>
                         <option value="quote">Quote</option>
                         <option value="story">Story</option>
                       </select>
-                      <select value={catInput} onChange={(e) => setCatInput(e.target.value)} className="px-3 py-2 rounded-xl text-sm border border-stone-300 dark:border-stone-700 bg-transparent">
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <select
+                        value={catInput}
+                        onChange={(e) => setCatInput(e.target.value)}
+                        className={`px-3 py-2 rounded-xl text-sm border border-stone-300 dark:border-stone-700 ${dark ? 'bg-stone-900 text-stone-100' : 'bg-white text-stone-900'}`}
+                      >
                         {CATEGORIES.filter((c) => c !== 'All').map((c) => <option key={c} value={c}>{c}</option>)}
                       </select>
                       <input value={refInput} onChange={(e) => setRefInput(e.target.value)} placeholder="Hawala (e.g. Bukhari)" className="px-3 py-2 rounded-xl text-sm border border-stone-300 dark:border-stone-700 bg-transparent" />
@@ -808,7 +830,7 @@ export default function App() {
                         const t = allTiles.find((x) => x.id === nextId) || allTiles[0];
                         setDraftCards(topicMap[nextId] || defaultCards(t));
                       }}
-                      className="w-full px-3.5 py-2.5 rounded-xl text-sm border border-stone-300 dark:border-stone-700 bg-transparent"
+                      className={`w-full px-3.5 py-2.5 rounded-xl text-sm border border-stone-300 dark:border-stone-700 ${dark ? 'bg-stone-900 text-stone-100' : 'bg-white text-stone-900'}`}
                     >
                       {GRID_SECTIONS.map((sec) => (
                         <optgroup key={sec.title} label={sec.title}>
@@ -842,7 +864,7 @@ export default function App() {
                         setEditLegalTitle(legalMap[sl]?.title || '');
                         setEditLegalBody(legalMap[sl]?.content || '');
                       }}
-                      className="w-full px-3.5 py-2.5 rounded-xl text-sm border border-stone-300 dark:border-stone-700 bg-transparent"
+                      className={`w-full px-3.5 py-2.5 rounded-xl text-sm border border-stone-300 dark:border-stone-700 ${dark ? 'bg-stone-900 text-stone-100' : 'bg-white text-stone-900'}`}
                     >
                       {Object.keys(DEFAULT_LEGAL).map((k) => <option key={k} value={k}>{k}</option>)}
                     </select>
