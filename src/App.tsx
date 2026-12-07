@@ -7,7 +7,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import {
   BookOpen, Search, Bookmark, BookmarkCheck, Share2, Sun, Moon,
   Shield, Edit3, Save, X, ArrowLeft, CheckCircle2, AlertCircle,
-  Smartphone, LogOut, Clock, Calendar, ChevronRight, Upload, RefreshCw, HelpCircle
+  Smartphone, LogOut, Clock, Calendar, ChevronRight, Upload, RefreshCw, HelpCircle, ImagePlus
 } from 'lucide-react';
 import sawalDataJson from '../public/islamic-sawal-jawab-1.json';
 
@@ -19,6 +19,7 @@ interface StorySummary {
   readTime: string;
   publishedAt: string;
   status: 'draft' | 'published';
+  imageUrl?: string;
 }
 
 interface StoryFull extends StorySummary {
@@ -153,6 +154,7 @@ export default function App() {
   // Story Form State
   const [titleInput, setTitleInput] = useState<string>('');
   const [categoryInput, setCategoryInput] = useState<string>('Prophets');
+  const [imageUrlInput, setImageUrlInput] = useState<string>('');
   const [excerptInput, setExcerptInput] = useState<string>('');
   const [contentInput, setContentInput] = useState<string>('');
   const [statusInput, setStatusInput] = useState<'draft' | 'published'>('published');
@@ -205,11 +207,13 @@ export default function App() {
     return [];
   };
 
-  const saveLocalFallbackStories = (list: StoryFull[]) => {
+  const saveLocalFallbackStories = (list: StoryFull[]): boolean => {
     try {
       localStorage.setItem('islamic_local_stories', JSON.stringify(list));
+      return true;
     } catch {
-      // ignore
+      showToast('error', 'Browser storage full ho gayi—choti image ya external image URL use karein');
+      return false;
     }
   };
 
@@ -347,6 +351,14 @@ export default function App() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
+  const openAdmin = () => {
+    setView('admin');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    if (adminToken) {
+      fetchAdminStories(adminToken);
+    }
+  };
+
   const toggleBookmark = (id: string, e?: React.MouseEvent) => {
     if (e) e.stopPropagation();
     setBookmarks((prev) => {
@@ -386,11 +398,7 @@ export default function App() {
 
     if (tapCountRef.current >= 5) {
       tapCountRef.current = 0;
-      setView('admin');
-      window.scrollTo({ top: 0, behavior: 'smooth' });
-      if (adminToken) {
-        fetchAdminStories(adminToken);
-      }
+      openAdmin();
     }
   };
 
@@ -467,6 +475,7 @@ export default function App() {
     setEditingStoryId(null);
     setTitleInput('');
     setCategoryInput('Prophets');
+    setImageUrlInput('');
     setExcerptInput('');
     setContentInput('');
     setStatusInput('published');
@@ -476,10 +485,54 @@ export default function App() {
     setEditingStoryId(story.id);
     setTitleInput(story.title);
     setCategoryInput(story.category);
+    setImageUrlInput(story.imageUrl || '');
     setExcerptInput(story.excerpt);
     setContentInput(story.content);
     setStatusInput(story.status);
     setAdminTab('create');
+  };
+
+  const compressImageFile = (file: File): Promise<string> => {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => {
+        const img = new Image();
+        img.onload = () => {
+          const maxWidth = 900;
+          const scale = img.width > maxWidth ? maxWidth / img.width : 1;
+          const canvas = document.createElement('canvas');
+          canvas.width = Math.max(1, Math.round(img.width * scale));
+          canvas.height = Math.max(1, Math.round(img.height * scale));
+          const ctx = canvas.getContext('2d');
+          if (!ctx) {
+            resolve(String(reader.result || ''));
+            return;
+          }
+          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+          resolve(canvas.toDataURL('image/jpeg', 0.72));
+        };
+        img.onerror = () => reject(new Error('Image load failed'));
+        img.src = String(reader.result || '');
+      };
+      reader.onerror = () => reject(new Error('File read failed'));
+      reader.readAsDataURL(file);
+    });
+  };
+
+  const handleImageFileSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (!file.type.startsWith('image/')) {
+      showToast('error', 'Kripya valid image file chunein');
+      return;
+    }
+    try {
+      const compressed = await compressImageFile(file);
+      setImageUrlInput(compressed);
+      showToast('success', 'Story image attach ho gayi');
+    } catch {
+      showToast('error', 'Image attach karne mein dikkat aayi');
+    }
   };
 
   const handleSaveStory = async (e: React.FormEvent) => {
@@ -498,6 +551,7 @@ export default function App() {
     const payload = {
       title: titleInput.trim(),
       category: categoryInput,
+      imageUrl: imageUrlInput.trim() || undefined,
       excerpt: computedExcerpt,
       content: contentInput.trim(),
       readTime: computedReadTime,
@@ -549,7 +603,8 @@ export default function App() {
         updatedList = [newStory, ...currentList];
       }
 
-      saveLocalFallbackStories(updatedList);
+      const saved = saveLocalFallbackStories(updatedList);
+      if (!saved) return;
       setAdminStories(updatedList);
       const publishedSummaries = updatedList
         .filter((s) => s.status === 'published')
@@ -946,69 +1001,81 @@ export default function App() {
                     <article
                       key={story.id}
                       onClick={() => openStory(story.id)}
-                      className={`group cursor-pointer rounded-2xl border p-6 flex flex-col justify-between transition-all duration-200 hover:-translate-y-0.5 ${
+                      className={`group cursor-pointer rounded-2xl border overflow-hidden flex flex-col justify-between transition-all duration-200 hover:-translate-y-0.5 ${
                         darkMode
                           ? 'bg-stone-900/80 border-stone-800 hover:border-emerald-700/70'
                           : 'bg-white border-stone-200/90 hover:border-emerald-700/40 shadow-sm hover:shadow-md'
                       }`}
                     >
                       <div>
-                        <div className="flex items-start justify-between gap-3 mb-4">
-                          <div className="flex items-center gap-3">
-                            <div
-                              className={`w-11 h-11 rounded-xl flex items-center justify-center font-serif font-bold text-sm shrink-0 ${
-                                darkMode
-                                  ? 'bg-emerald-950 text-emerald-300 border border-emerald-800/60'
-                                  : 'bg-emerald-50 text-emerald-900 border border-emerald-200/80'
+                        {story.imageUrl && (
+                          <div className="w-full h-44 overflow-hidden border-b border-stone-200/70 dark:border-stone-800">
+                            <img
+                              src={story.imageUrl}
+                              alt={story.title}
+                              className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                            />
+                          </div>
+                        )}
+
+                        <div className="p-6 pb-0">
+                          <div className="flex items-start justify-between gap-3 mb-4">
+                            <div className="flex items-center gap-3">
+                              <div
+                                className={`w-11 h-11 rounded-xl flex items-center justify-center font-serif font-bold text-sm shrink-0 ${
+                                  darkMode
+                                    ? 'bg-emerald-950 text-emerald-300 border border-emerald-800/60'
+                                    : 'bg-emerald-50 text-emerald-900 border border-emerald-200/80'
+                                }`}
+                              >
+                                {getInitials(story.title)}
+                              </div>
+                              <span
+                                className={`px-2.5 py-0.5 rounded-full text-xs font-medium border ${getCategoryBadgeClasses(
+                                  story.category,
+                                  darkMode
+                                )}`}
+                              >
+                                {story.category}
+                              </span>
+                            </div>
+
+                            <button
+                              type="button"
+                              onClick={(e) => toggleBookmark(story.id, e)}
+                              aria-label={isBookmarked ? 'Remove bookmark' : 'Save bookmark'}
+                              className={`p-2 rounded-lg transition-colors ${
+                                isBookmarked
+                                  ? 'text-amber-500 bg-amber-500/10'
+                                  : darkMode
+                                  ? 'text-stone-400 hover:text-stone-200 hover:bg-stone-800'
+                                  : 'text-stone-400 hover:text-stone-700 hover:bg-stone-100'
                               }`}
                             >
-                              {getInitials(story.title)}
-                            </div>
-                            <span
-                              className={`px-2.5 py-0.5 rounded-full text-xs font-medium border ${getCategoryBadgeClasses(
-                                story.category,
-                                darkMode
-                              )}`}
-                            >
-                              {story.category}
-                            </span>
+                              {isBookmarked ? (
+                                <BookmarkCheck className="w-4 h-4" />
+                              ) : (
+                                <Bookmark className="w-4 h-4" />
+                              )}
+                            </button>
                           </div>
 
-                          <button
-                            type="button"
-                            onClick={(e) => toggleBookmark(story.id, e)}
-                            aria-label={isBookmarked ? 'Remove bookmark' : 'Save bookmark'}
-                            className={`p-2 rounded-lg transition-colors ${
-                              isBookmarked
-                                ? 'text-amber-500 bg-amber-500/10'
-                                : darkMode
-                                ? 'text-stone-400 hover:text-stone-200 hover:bg-stone-800'
-                                : 'text-stone-400 hover:text-stone-700 hover:bg-stone-100'
+                          <h2 className="font-serif text-xl font-bold leading-snug mb-2.5 group-hover:text-emerald-700 dark:group-hover:text-emerald-400 transition-colors">
+                            {story.title}
+                          </h2>
+
+                          <p
+                            className={`text-sm leading-relaxed line-clamp-3 mb-5 ${
+                              darkMode ? 'text-stone-300' : 'text-stone-600'
                             }`}
                           >
-                            {isBookmarked ? (
-                              <BookmarkCheck className="w-4 h-4" />
-                            ) : (
-                              <Bookmark className="w-4 h-4" />
-                            )}
-                          </button>
+                            {story.excerpt}
+                          </p>
                         </div>
-
-                        <h2 className="font-serif text-xl font-bold leading-snug mb-2.5 group-hover:text-emerald-700 dark:group-hover:text-emerald-400 transition-colors">
-                          {story.title}
-                        </h2>
-
-                        <p
-                          className={`text-sm leading-relaxed line-clamp-3 mb-5 ${
-                            darkMode ? 'text-stone-300' : 'text-stone-600'
-                          }`}
-                        >
-                          {story.excerpt}
-                        </p>
                       </div>
 
                       <div
-                        className={`pt-4 border-t flex items-center justify-between text-xs ${
+                        className={`mx-6 py-4 border-t flex items-center justify-between text-xs ${
                           darkMode
                             ? 'border-stone-800 text-stone-400'
                             : 'border-stone-100 text-stone-500'
@@ -1357,64 +1424,76 @@ export default function App() {
               </div>
             ) : (
               <div
-                className={`rounded-2xl border p-6 sm:p-10 lg:p-12 ${
+                className={`rounded-2xl border overflow-hidden ${
                   darkMode
                     ? 'bg-stone-900/90 border-stone-800'
                     : 'bg-white border-stone-200/90 shadow-sm'
                 }`}
               >
-                <div className="flex items-center flex-wrap gap-3 mb-4">
-                  <span
-                    className={`px-3 py-1 rounded-full text-xs font-semibold border ${getCategoryBadgeClasses(
-                      currentStory.category,
-                      darkMode
-                    )}`}
-                  >
-                    {currentStory.category}
-                  </span>
-                  <span
-                    className={`text-xs flex items-center gap-1 ${
-                      darkMode ? 'text-stone-400' : 'text-stone-500'
-                    }`}
-                  >
-                    <Clock className="w-3.5 h-3.5" />
-                    {currentStory.readTime}
-                  </span>
-                  <span
-                    className={`text-xs flex items-center gap-1 ${
-                      darkMode ? 'text-stone-400' : 'text-stone-500'
-                    }`}
-                  >
-                    <Calendar className="w-3.5 h-3.5" />
-                    {currentStory.publishedAt}
-                  </span>
-                </div>
+                {currentStory.imageUrl && (
+                  <div className="w-full max-h-[420px] overflow-hidden border-b border-stone-200/80 dark:border-stone-800">
+                    <img
+                      src={currentStory.imageUrl}
+                      alt={currentStory.title}
+                      className="w-full h-full object-cover"
+                    />
+                  </div>
+                )}
 
-                <h1 className="font-serif text-2xl sm:text-4xl font-bold leading-tight mb-5">
-                  {currentStory.title}
-                </h1>
-
-                <p
-                  className={`text-base sm:text-lg italic leading-relaxed pb-6 mb-7 border-b ${
-                    darkMode
-                      ? 'text-stone-300 border-stone-800'
-                      : 'text-stone-600 border-stone-200'
-                  }`}
-                >
-                  {currentStory.excerpt}
-                </p>
-
-                <div className="space-y-5">
-                  {currentStory.content.split(/\n\s*\n/).map((para, index) => (
-                    <p
-                      key={index}
-                      className={`text-[17px] sm:text-[18px] leading-[1.85] ${
-                        darkMode ? 'text-stone-200' : 'text-stone-800'
+                <div className="p-6 sm:p-10 lg:p-12">
+                  <div className="flex items-center flex-wrap gap-3 mb-4">
+                    <span
+                      className={`px-3 py-1 rounded-full text-xs font-semibold border ${getCategoryBadgeClasses(
+                        currentStory.category,
+                        darkMode
+                      )}`}
+                    >
+                      {currentStory.category}
+                    </span>
+                    <span
+                      className={`text-xs flex items-center gap-1 ${
+                        darkMode ? 'text-stone-400' : 'text-stone-500'
                       }`}
                     >
-                      {para}
-                    </p>
-                  ))}
+                      <Clock className="w-3.5 h-3.5" />
+                      {currentStory.readTime}
+                    </span>
+                    <span
+                      className={`text-xs flex items-center gap-1 ${
+                        darkMode ? 'text-stone-400' : 'text-stone-500'
+                      }`}
+                    >
+                      <Calendar className="w-3.5 h-3.5" />
+                      {currentStory.publishedAt}
+                    </span>
+                  </div>
+
+                  <h1 className="font-serif text-2xl sm:text-4xl font-bold leading-tight mb-5">
+                    {currentStory.title}
+                  </h1>
+
+                  <p
+                    className={`text-base sm:text-lg italic leading-relaxed pb-6 mb-7 border-b ${
+                      darkMode
+                        ? 'text-stone-300 border-stone-800'
+                        : 'text-stone-600 border-stone-200'
+                    }`}
+                  >
+                    {currentStory.excerpt}
+                  </p>
+
+                  <div className="space-y-5">
+                    {currentStory.content.split(/\n\s*\n/).map((para, index) => (
+                      <p
+                        key={index}
+                        className={`text-[17px] sm:text-[18px] leading-[1.85] ${
+                          darkMode ? 'text-stone-200' : 'text-stone-800'
+                        }`}
+                      >
+                        {para}
+                      </p>
+                    ))}
+                  </div>
                 </div>
               </div>
             )}
@@ -1509,7 +1588,7 @@ export default function App() {
                 </div>
                 <h1 className="font-serif text-2xl font-bold mb-1.5">Admin Access</h1>
                 <p className={`text-sm mb-6 ${darkMode ? 'text-stone-400' : 'text-stone-600'}`}>
-                  Enter your administrator password to publish stories or edit policy pages.
+                  Enter your administrator password to publish 2,000-word stories with images or edit policy pages.
                 </p>
 
                 <form onSubmit={handleAdminLogin} className="space-y-4">
@@ -1547,11 +1626,11 @@ export default function App() {
                   <div>
                     <h1 className="font-serif text-2xl font-bold">Editorial Studio</h1>
                     <p className={`text-xs mt-0.5 ${darkMode ? 'text-stone-400' : 'text-stone-500'}`}>
-                      Publish 1,000–1,500 word stories and manage site policy pages
+                      Publish up to 2,000-word stories with images and edit policy pages
                     </p>
                   </div>
 
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-2 flex-wrap">
                     <button
                       type="button"
                       onClick={() => {
@@ -1644,6 +1723,63 @@ export default function App() {
                       </div>
                     </div>
 
+                    {/* Story Image Upload & URL */}
+                    <div className="space-y-2.5">
+                      <label className="block text-xs font-semibold uppercase tracking-wider">
+                        Story Image (Gallery Upload ya Image Link)
+                      </label>
+                      <div className="flex items-center gap-3 flex-wrap">
+                        <label
+                          className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border text-xs sm:text-sm font-medium cursor-pointer transition-colors ${
+                            darkMode
+                              ? 'bg-stone-950 border-stone-700 text-stone-200 hover:bg-stone-800'
+                              : 'bg-[#FAF8F5] border-stone-300 text-stone-800 hover:bg-stone-100'
+                          }`}
+                        >
+                          <ImagePlus className="w-4 h-4 text-emerald-700 dark:text-emerald-400" />
+                          <span>Choose Image</span>
+                          <input
+                            type="file"
+                            accept="image/*"
+                            onChange={handleImageFileSelect}
+                            className="hidden"
+                          />
+                        </label>
+
+                        <input
+                          type="text"
+                          value={imageUrlInput.startsWith('data:') ? '' : imageUrlInput}
+                          onChange={(e) => setImageUrlInput(e.target.value)}
+                          placeholder="Ya image URL paste karein (optional)"
+                          className={`flex-1 min-w-[200px] px-3.5 py-2.5 rounded-xl border text-sm outline-none ${
+                            darkMode
+                              ? 'bg-stone-950 border-stone-700 text-stone-100'
+                              : 'bg-[#FAF8F5] border-stone-300 text-stone-900'
+                          }`}
+                        />
+
+                        {imageUrlInput && (
+                          <button
+                            type="button"
+                            onClick={() => setImageUrlInput('')}
+                            className="px-3 py-2 rounded-xl text-xs font-medium text-red-600 dark:text-red-400 hover:bg-red-500/10"
+                          >
+                            Remove Image
+                          </button>
+                        )}
+                      </div>
+
+                      {imageUrlInput && (
+                        <div className="pt-2">
+                          <img
+                            src={imageUrlInput}
+                            alt="Story preview"
+                            className="w-full max-w-xs h-40 object-cover rounded-xl border border-stone-300 dark:border-stone-700"
+                          />
+                        </div>
+                      )}
+                    </div>
+
                     <div>
                       <label className="block text-xs font-semibold uppercase tracking-wider mb-1.5">
                         Short Excerpt / Summary
@@ -1668,21 +1804,21 @@ export default function App() {
                         </label>
                         <span
                           className={`text-xs font-medium ${
-                            wordCountPreview >= 1000 && wordCountPreview <= 1500
+                            wordCountPreview > 0 && wordCountPreview <= 2000
                               ? 'text-emerald-600 dark:text-emerald-400'
                               : darkMode
                               ? 'text-stone-400'
                               : 'text-stone-500'
                           }`}
                         >
-                          {wordCountPreview} words (Target: 1,000–1,500)
+                          {wordCountPreview} words (Target: up to 2,000)
                         </span>
                       </div>
                       <textarea
-                        rows={14}
+                        rows={16}
                         value={contentInput}
                         onChange={(e) => setContentInput(e.target.value)}
-                        placeholder="Write or paste your story here. Separate paragraphs with a blank line..."
+                        placeholder="Write or paste your story here (up to 2,000 words). Separate paragraphs with a blank line..."
                         className={`w-full p-4 rounded-xl border text-sm leading-relaxed outline-none ${
                           darkMode
                             ? 'bg-stone-950 border-stone-700 text-stone-100'
@@ -1754,28 +1890,37 @@ export default function App() {
                               : 'bg-[#FAF8F5] border-stone-200'
                           }`}
                         >
-                          <div>
-                            <div className="flex items-center gap-2 mb-1">
-                              <span className="font-serif font-bold text-base">{st.title}</span>
-                              <span
-                                className={`px-2 py-0.5 rounded-full text-[11px] font-semibold ${
-                                  st.status === 'published'
-                                    ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
-                                    : 'bg-amber-500/15 text-amber-600 dark:text-amber-400'
-                                }`}
-                              >
-                                {st.status}
-                              </span>
-                            </div>
-                            <div className="text-xs text-stone-500">
-                              {st.category} • {st.readTime} • {st.publishedAt}
+                          <div className="flex items-center gap-3 min-w-0">
+                            {st.imageUrl && (
+                              <img
+                                src={st.imageUrl}
+                                alt={st.title}
+                                className="w-14 h-14 rounded-lg object-cover shrink-0 border border-stone-200 dark:border-stone-700"
+                              />
+                            )}
+                            <div className="min-w-0">
+                              <div className="flex items-center gap-2 mb-1 flex-wrap">
+                                <span className="font-serif font-bold text-base truncate">{st.title}</span>
+                                <span
+                                  className={`px-2 py-0.5 rounded-full text-[11px] font-semibold ${
+                                    st.status === 'published'
+                                      ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
+                                      : 'bg-amber-500/15 text-amber-600 dark:text-amber-400'
+                                  }`}
+                                >
+                                  {st.status}
+                                </span>
+                              </div>
+                              <div className="text-xs text-stone-500">
+                                {st.category} • {st.readTime} • {st.publishedAt}
+                              </div>
                             </div>
                           </div>
 
                           <button
                             type="button"
                             onClick={() => startEditingStory(st)}
-                            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-medium ${
+                            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-medium shrink-0 ${
                               darkMode
                                 ? 'border-stone-700 text-stone-200 hover:bg-stone-800'
                                 : 'border-stone-300 text-stone-700 hover:bg-stone-100'
@@ -1860,7 +2005,7 @@ export default function App() {
         )}
       </main>
 
-      {/* Footer with Required Policy Links & Mobile App Notice */}
+      {/* Footer with Required Policy Links, Admin Button Next to Disclaimer & Mobile App Notice */}
       <footer
         className={`border-t mt-12 ${
           darkMode ? 'bg-stone-950 border-stone-800 text-stone-400' : 'bg-white border-stone-200 text-stone-600'
@@ -1907,6 +2052,14 @@ export default function App() {
               className="hover:text-emerald-700 dark:hover:text-emerald-400 transition-colors"
             >
               Disclaimer
+            </button>
+            <button
+              type="button"
+              onClick={openAdmin}
+              className="inline-flex items-center gap-1 font-semibold text-emerald-700 dark:text-emerald-400 hover:underline"
+            >
+              <Shield className="w-3.5 h-3.5" />
+              <span>Admin</span>
             </button>
           </div>
         </div>
