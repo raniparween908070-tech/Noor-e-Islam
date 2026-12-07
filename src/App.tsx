@@ -7,7 +7,11 @@ import React, { useState, useEffect, useRef } from 'react';
 import {
   BookOpen, Search, Bookmark, BookmarkCheck, Share2, Sun, Moon,
   Shield, Edit3, Save, X, ArrowLeft, CheckCircle2, AlertCircle,
-  LogOut, Clock, Calendar, ChevronRight, ImagePlus, Home
+  LogOut, Clock, Calendar, ChevronRight, ImagePlus, Home,
+  ScrollText, Languages, HelpCircle, BookMarked, Mosque, Sparkles,
+  Heart, Car, Activity, Eye, Smile, Compass, Sunrise, ShieldAlert,
+  MoonStar, Utensils, Users, Baby, FileText, Crown,
+  Globe, Layers, Rocket, Star, Flame, Droplets, Scale, Award, Send
 } from 'lucide-react';
 
 interface StorySummary {
@@ -33,7 +37,258 @@ interface LegalPages {
   };
 }
 
-const CATEGORIES = ['All', 'Prophets', 'Sahaba', 'Moral Hikmah', 'Islamic History', 'Akhlaq'];
+interface GridTileItem {
+  id: string;
+  title: string;
+  section: string;
+  iconKey: string;
+}
+
+interface TopicEntryCard {
+  id: string;
+  subLabel: string;
+  heading: string;
+  narratorOrIntro: string;
+  bodyHindi: string;
+  bodyRoman: string;
+  reference: string;
+}
+
+type TopicOverrides = Record<string, TopicEntryCard[]>;
+
+type PostKind = 'auto' | 'story' | 'quote' | 'dua' | 'hadees';
+
+const WORLD_LANGUAGES: { code: string; label: string }[] = [
+  { code: '', label: 'Original / Default' },
+  { code: 'hi', label: 'हिन्दी (Hindi)' },
+  { code: 'en', label: 'English' },
+  { code: 'ur', label: 'اردو (Urdu)' },
+  { code: 'ar', label: 'العربية (Arabic)' },
+  { code: 'bn', label: 'বাংলা (Bengali)' },
+  { code: 'ta', label: 'தமிழ் (Tamil)' },
+  { code: 'te', label: 'తెలుగు (Telugu)' },
+  { code: 'mr', label: 'मराठी (Marathi)' },
+  { code: 'gu', label: 'ગુજરાતી (Gujarati)' },
+  { code: 'tr', label: 'Türkçe (Turkish)' },
+  { code: 'id', label: 'Bahasa Indonesia' },
+  { code: 'ms', label: 'Bahasa Melayu' },
+  { code: 'fr', label: 'Français (French)' },
+  { code: 'es', label: 'Español (Spanish)' },
+  { code: 'de', label: 'Deutsch (German)' },
+  { code: 'ru', label: 'Русский (Russian)' },
+  { code: 'fa', label: 'فارسی (Persian)' },
+  { code: 'sw', label: 'Kiswahili' },
+  { code: 'zh-CN', label: '中文 (Chinese)' },
+  { code: 'ja', label: '日本語 (Japanese)' },
+  { code: 'ko', label: '한국어 (Korean)' }
+];
+
+const CATEGORIES = ['All', 'Prophets', 'Sahaba', 'Moral Hikmah', 'Islamic History', 'Akhlaq', 'Quotes'];
+
+const GRID_SECTIONS: { title: string; items: GridTileItem[] }[] = [
+  {
+    title: 'Quick Links',
+    items: [
+      { id: 'hadees-hindi', title: 'Hadees in Hindi', section: 'Quick Links', iconKey: 'scroll' },
+      { id: 'hadees-roman', title: 'Hadees in Roman', section: 'Quick Links', iconKey: 'languages' },
+      { id: 'islamic-quiz', title: 'Islamic Quiz', section: 'Quick Links', iconKey: 'help' },
+      { id: 'quran-taruf', title: 'Quran ka Taruf', section: 'Quick Links', iconKey: 'book' },
+      { id: 'azan-dua', title: 'Azan ke Baad Dua', section: 'Quick Links', iconKey: 'mosque' },
+      { id: 'namaz-tarika', title: 'Namaz ka Tarika', section: 'Quick Links', iconKey: 'sparkles' },
+      { id: 'namaz-surah', title: 'Namaz ki Surah', section: 'Quick Links', iconKey: 'bookmarked' },
+      { id: 'attahiyat-hindi', title: 'Attahiyat Hindi', section: 'Quick Links', iconKey: 'scale' },
+      { id: 'munafiq-meaning', title: 'Munafiq Meaning', section: 'Quick Links', iconKey: 'users' },
+      { id: 'safar-dua', title: 'Safar ki Dua', section: 'Quick Links', iconKey: 'car' },
+      { id: 'humbistari-dua', title: 'Humbistari Dua', section: 'Quick Links', iconKey: 'heart' },
+      { id: 'dard-dua', title: 'Dard ki Dua', section: 'Quick Links', iconKey: 'activity' },
+      { id: 'nazar-dua', title: 'Nazar Utarne ki Dua', section: 'Quick Links', iconKey: 'eye' },
+      { id: 'darood-sharif', title: 'Darood Sharif', section: 'Quick Links', iconKey: 'award' },
+      { id: 'kalma-hindi', title: 'Kalma in Hindi', section: 'Quick Links', iconKey: 'moonstar' },
+      { id: 'jazakallah-khair', title: 'Jazakallah Khair', section: 'Quick Links', iconKey: 'smile' },
+      { id: 'sajde-dua', title: 'Sajde ki Dua', section: 'Quick Links', iconKey: 'compass' },
+      { id: 'subah-sham-dua', title: 'Subah aur Sham ki Duayein', section: 'Quick Links', iconKey: 'sunrise' }
+    ]
+  },
+  {
+    title: 'Additional Duas & Prayers',
+    items: [
+      { id: 'bechaini-dua', title: 'Bechaini ki Dua', section: 'Additional Duas & Prayers', iconKey: 'smile' },
+      { id: 'darr-ghabrahat-dua', title: 'Darr aur Ghabrahat Dua', section: 'Additional Duas & Prayers', iconKey: 'shieldalert' },
+      { id: 'qabr-ziyarat-dua', title: 'Qabr Ki Ziyarat Dua', section: 'Additional Duas & Prayers', iconKey: 'mosque' },
+      { id: 'chand-dekhne-dua', title: 'Chand Dekhne ki Dua', section: 'Additional Duas & Prayers', iconKey: 'moonstar' },
+      { id: 'arafa-dua', title: 'Arafa ke din ki Dua', section: 'Additional Duas & Prayers', iconKey: 'sparkles' },
+      { id: 'sehri-iftari-dua', title: 'Sehri aur Iftari Dua', section: 'Additional Duas & Prayers', iconKey: 'utensils' },
+      { id: 'humbistari-tarika', title: 'Humbistari ka Tarika', section: 'Additional Duas & Prayers', iconKey: 'users' },
+      { id: 'dard-dua-2', title: 'Dard ki Dua', section: 'Additional Duas & Prayers', iconKey: 'heart' },
+      { id: 'bimar-pursi-dua', title: 'Bimar pursi ke waqt ki Dua', section: 'Additional Duas & Prayers', iconKey: 'activity' }
+    ]
+  },
+  {
+    title: 'Quran & Hadith',
+    items: [
+      { id: '40-rabbana-duas', title: '40 Rabbana Duas', section: 'Quran & Hadith', iconKey: 'book' },
+      { id: 'quran-taruf-2', title: 'Quran ka Taruf', section: 'Quran & Hadith', iconKey: 'bookmarked' },
+      { id: 'quran-hindi-pdf', title: 'Quran Hindi PDF', section: 'Quran & Hadith', iconKey: 'file' },
+      { id: 'bukhari-hindi-pdf', title: 'Sahih Bukhari Hindi (PDF)', section: 'Quran & Hadith', iconKey: 'file' },
+      { id: 'bukhari-roman-pdf', title: 'Sahih Bukhari Roman Urdu (PDF)', section: 'Quran & Hadith', iconKey: 'file' },
+      { id: 'hadees-acchi-baatein', title: 'Hadees ki Acchi Baatein', section: 'Quran & Hadith', iconKey: 'scroll' },
+      { id: 'moon-splitting-hadith', title: 'Moon Splitting in Hadith', section: 'Quran & Hadith', iconKey: 'moonstar' },
+      { id: '99-qeemti-baatein', title: '99 Qeemti Baatein', section: 'Quran & Hadith', iconKey: 'layers' },
+      { id: 'nikah-masail', title: 'Nikah ke Masail', section: 'Quran & Hadith', iconKey: 'heart' }
+    ]
+  },
+  {
+    title: 'Islamic Teachings',
+    items: [
+      { id: 'allah-parichay', title: 'Allah ka Parichay', section: 'Islamic Teachings', iconKey: 'crown' },
+      { id: 'islam-kitna-purana', title: 'Islam Dharm kitna Purana', section: 'Islamic Teachings', iconKey: 'globe' },
+      { id: 'aqiqah-tarika', title: 'Aqiqah kaise kare', section: 'Islamic Teachings', iconKey: 'baby' },
+      { id: 'astaghfar-dua', title: 'Astaghfar ki Dua', section: 'Islamic Teachings', iconKey: 'sparkles' },
+      { id: 'jume-ka-din', title: 'Jume ka Din (Friday)', section: 'Islamic Teachings', iconKey: 'calendar' },
+      { id: 'islamic-12-months', title: 'Islamic 12 Months', section: 'Islamic Teachings', iconKey: 'calendar' },
+      { id: 'inshallah-meaning', title: 'Inshallah Meaning', section: 'Islamic Teachings', iconKey: 'check' },
+      { id: 'inna-lillahi-meaning', title: 'Inna Lillahi wa Inna Ilayhi Rajiun', section: 'Islamic Teachings', iconKey: 'flame' },
+      { id: 'miya-biwi-huqooq', title: 'Miya Biwi ke Huqooq (PDF)', section: 'Islamic Teachings', iconKey: 'file' }
+    ]
+  },
+  {
+    title: 'Eid & Special Occasions',
+    items: [
+      { id: 'eid-namaz-tarika', title: 'Eid ki Namaz ka Tarika', section: 'Eid & Special Occasions', iconKey: 'mosque' },
+      { id: '12-rabi-ul-awwal', title: '12 Rabi ul Awwal', section: 'Eid & Special Occasions', iconKey: 'sparkles' },
+      { id: 'shab-e-meraj', title: 'Shab-e-Meraj', section: 'Eid & Special Occasions', iconKey: 'rocket' },
+      { id: 'shab-e-barat', title: 'Shab-e-Barat (15 Shaban)', section: 'Eid & Special Occasions', iconKey: 'moonstar' },
+      { id: 'shab-e-qadr', title: 'Shab-e-Qadr (Laylat ul Qadr)', section: 'Eid & Special Occasions', iconKey: 'star' },
+      { id: 'muharram-roza', title: 'Muharram ka Roza (Ashura)', section: 'Eid & Special Occasions', iconKey: 'calendar' },
+      { id: 'youm-e-arfa', title: 'Youm-e-Arfa (9 Zil Hijjah) Roza', section: 'Eid & Special Occasions', iconKey: 'compass' },
+      { id: 'maidane-hashr', title: 'Maidane Hashr Series (Index)', section: 'Eid & Special Occasions', iconKey: 'layers' },
+      { id: 'taziya-kya-hota-hai', title: 'Taziya kya hota hai?', section: 'Eid & Special Occasions', iconKey: 'mosque' }
+    ]
+  },
+  {
+    title: 'Historical & Prophet Stories',
+    items: [
+      { id: 'allah-rehmat-waqia', title: 'Allah ki Rehmat ka Waqia', section: 'Historical & Prophet Stories', iconKey: 'heart' },
+      { id: 'qayamat-kab-aayegi', title: 'Qayamat Kab Aayegi', section: 'Historical & Prophet Stories', iconKey: 'clock' },
+      { id: 'history-dead-sea', title: 'History of Dead Sea', section: 'Historical & Prophet Stories', iconKey: 'droplets' },
+      { id: 'shaikh-abdul-qadir', title: 'Shaikh Abdul Qadir Jeelani (R.A)', section: 'Historical & Prophet Stories', iconKey: 'mosque' },
+      { id: 'ashab-e-feel', title: 'Ashab-e-Feel ka Waqiya', section: 'Historical & Prophet Stories', iconKey: 'shield' },
+      { id: 'seeratun-nabi-series', title: 'Seeratun Nabi Series', section: 'Historical & Prophet Stories', iconKey: 'book' },
+      { id: 'chand-do-tukdo-hadith', title: 'Kya Chand do Tukdo me bata tha?', section: 'Historical & Prophet Stories', iconKey: 'moonstar' },
+      { id: 'kunde-ki-niyaz', title: 'Kunde ki Niyaz ki Haqeeqat', section: 'Historical & Prophet Stories', iconKey: 'help' },
+      { id: 'dajjal-ki-haqeeqat', title: 'Dajjal ki Haqeeqat', section: 'Historical & Prophet Stories', iconKey: 'flame' }
+    ]
+  }
+];
+
+function renderTileIcon(iconKey: string) {
+  const cls = 'w-5 h-5 text-[#B47B2B] dark:text-amber-400';
+  switch (iconKey) {
+    case 'scroll': return <ScrollText className={cls} />;
+    case 'languages': return <Languages className={cls} />;
+    case 'help': return <HelpCircle className={cls} />;
+    case 'book': return <BookOpen className={cls} />;
+    case 'mosque': return <Mosque className={cls} />;
+    case 'sparkles': return <Sparkles className={cls} />;
+    case 'bookmarked': return <BookMarked className={cls} />;
+    case 'scale': return <Scale className={cls} />;
+    case 'users': return <Users className={cls} />;
+    case 'car': return <Car className={cls} />;
+    case 'heart': return <Heart className={cls} />;
+    case 'activity': return <Activity className={cls} />;
+    case 'eye': return <Eye className={cls} />;
+    case 'award': return <Award className={cls} />;
+    case 'moonstar': return <MoonStar className={cls} />;
+    case 'smile': return <Smile className={cls} />;
+    case 'compass': return <Compass className={cls} />;
+    case 'sunrise': return <Sunrise className={cls} />;
+    case 'shieldalert': return <ShieldAlert className={cls} />;
+    case 'utensils': return <Utensils className={cls} />;
+    case 'file': return <FileText className={cls} />;
+    case 'layers': return <Layers className={cls} />;
+    case 'crown': return <Crown className={cls} />;
+    case 'globe': return <Globe className={cls} />;
+    case 'baby': return <Baby className={cls} />;
+    case 'calendar': return <Calendar className={cls} />;
+    case 'check': return <CheckCircle2 className={cls} />;
+    case 'flame': return <Flame className={cls} />;
+    case 'rocket': return <Rocket className={cls} />;
+    case 'star': return <Star className={cls} />;
+    case 'clock': return <Clock className={cls} />;
+    case 'droplets': return <Droplets className={cls} />;
+    default: return <BookOpen className={cls} />;
+  }
+}
+
+function buildDefaultTopicEntries(tile: GridTileItem): TopicEntryCard[] {
+  return [
+    {
+      id: `${tile.id}-1`,
+      subLabel: `विषय • ${tile.title}`,
+      heading: `${tile.title} — मुख्य विवरण`,
+      narratorOrIntro: 'Admin panel se is card ka text aur hawala edit karke save karein:',
+      bodyHindi: `"${tile.title}" से संबंधित विवरण यहाँ लिखें।`,
+      bodyRoman: `"${tile.title}" se mutalliq details yahan likhein.`,
+      reference: 'हवाला / संदर्भ'
+    },
+    {
+      id: `${tile.id}-2`,
+      subLabel: `अतिरिक्त नोट • ${tile.section}`,
+      heading: 'महत्वपूर्ण बिंदु',
+      narratorOrIntro: 'यहाँ दूसरा बिंदु या तरीका जोड़ें:',
+      bodyHindi: `इस विषय (${tile.title}) से जुड़ी दूसरी महत्वपूर्ण बात यहाँ लिखें।`,
+      bodyRoman: `Is topic (${tile.title}) se judi doosri zaroori baat yahan likhein.`,
+      reference: 'संदर्भ'
+    }
+  ];
+}
+
+function detectAutoDestination(
+  title: string,
+  content: string,
+  kind: PostKind
+): { destination: 'topic' | 'story'; targetTopicId: string; storyCategory: string } {
+  const sample = `${title} ${content}`.toLowerCase();
+  const effectiveKind: Exclude<PostKind, 'auto'> =
+    kind !== 'auto'
+      ? kind
+      : /\b(dua|duayein|safar|sajda|azan|iftar|sehri|astaghfar|nazar|dard|bechaini)\b/i.test(sample) ||
+        /(दुआ|सफर|सजदा|अज़ान|इफ्तार|सेहरी|अस्तगफ़ार)/i.test(sample)
+      ? 'dua'
+      : /\b(hadees|hadith|bukhari|muslim|rasool|nabi|sahaba)\b/i.test(sample) ||
+        /(हदीस|बुखारी|मुस्लिम|रसूल|नबी|सहाबा)/i.test(sample)
+      ? 'hadees'
+      : /\b(quote|quotes|baat|baatein|aqwal|hikmah|nasiha|qeemti)\b/i.test(sample) ||
+        /(बात|बातें|अक़वाल|नसीहत|कीमती)/i.test(sample)
+      ? 'quote'
+      : 'story';
+
+  if (effectiveKind === 'dua') {
+    if (/safar|सफर/i.test(sample)) return { destination: 'topic', targetTopicId: 'safar-dua', storyCategory: 'Akhlaq' };
+    if (/azan|अज़ान/i.test(sample)) return { destination: 'topic', targetTopicId: 'azan-dua', storyCategory: 'Akhlaq' };
+    if (/sajda|सजदा/i.test(sample)) return { destination: 'topic', targetTopicId: 'sajde-dua', storyCategory: 'Akhlaq' };
+    if (/nazar|नज़र/i.test(sample)) return { destination: 'topic', targetTopicId: 'nazar-dua', storyCategory: 'Akhlaq' };
+    if (/astaghfar|अस्तगफ़ार/i.test(sample)) return { destination: 'topic', targetTopicId: 'astaghfar-dua', storyCategory: 'Akhlaq' };
+    return { destination: 'topic', targetTopicId: 'bechaini-dua', storyCategory: 'Akhlaq' };
+  }
+
+  if (effectiveKind === 'hadees') {
+    if (/[अ-ह]/u.test(sample)) {
+      return { destination: 'topic', targetTopicId: 'hadees-hindi', storyCategory: 'Moral Hikmah' };
+    }
+    return { destination: 'topic', targetTopicId: 'hadees-roman', storyCategory: 'Moral Hikmah' };
+  }
+
+  if (effectiveKind === 'quote') {
+    return { destination: 'topic', targetTopicId: 'hadees-acchi-baatein', storyCategory: 'Quotes' };
+  }
+
+  if (/prophet|nabi|waqia|story|कहानी|वाकिया|नबी/i.test(sample)) {
+    return { destination: 'story', targetTopicId: '', storyCategory: 'Prophets' };
+  }
+
+  return { destination: 'story', targetTopicId: '', storyCategory: 'Moral Hikmah' };
+}
 
 const DEFAULT_LEGAL_PAGES: LegalPages = {
   'about-us': {
@@ -73,6 +328,7 @@ function getCategoryBadgeClasses(category: string, darkMode: boolean): string {
       case 'Moral Hikmah': return 'bg-teal-950/80 text-teal-300 border-teal-800/60';
       case 'Islamic History': return 'bg-stone-800 text-stone-200 border-stone-700';
       case 'Akhlaq': return 'bg-lime-950/80 text-lime-300 border-lime-800/60';
+      case 'Quotes': return 'bg-orange-950/80 text-orange-300 border-orange-800/60';
       default: return 'bg-emerald-950/70 text-emerald-300 border-emerald-800/50';
     }
   }
@@ -82,6 +338,7 @@ function getCategoryBadgeClasses(category: string, darkMode: boolean): string {
     case 'Moral Hikmah': return 'bg-teal-50 text-teal-800 border-teal-200';
     case 'Islamic History': return 'bg-stone-100 text-stone-700 border-stone-200';
     case 'Akhlaq': return 'bg-lime-50 text-lime-800 border-lime-200';
+    case 'Quotes': return 'bg-orange-50 text-orange-800 border-orange-200';
     default: return 'bg-emerald-50 text-emerald-800 border-emerald-200';
   }
 }
@@ -95,7 +352,31 @@ export default function App() {
     }
   });
 
-  const [view, setView] = useState<'home' | 'story' | 'legal' | 'admin'>('home');
+  // World Language Switcher (Google Translate cookie sync)
+  const [worldLang, setWorldLang] = useState<string>(() => {
+    try {
+      const match = document.cookie.match(/(?:^|;\s*)googtrans=([^;]+)/);
+      if (!match) return '';
+      const parts = decodeURIComponent(match[1]).split('/');
+      return parts[2] || '';
+    } catch {
+      return '';
+    }
+  });
+
+  const [view, setView] = useState<'home' | 'topic' | 'story' | 'legal' | 'admin'>('home');
+  const [activeTopic, setActiveTopic] = useState<GridTileItem | null>(null);
+  const [scriptLang, setScriptLang] = useState<'hindi' | 'roman'>('hindi');
+
+  const [topicOverrides, setTopicOverrides] = useState<TopicOverrides>(() => {
+    try {
+      const saved = localStorage.getItem('islamic_topic_cards');
+      return saved ? JSON.parse(saved) : {};
+    } catch {
+      return {};
+    }
+  });
+
   const [stories, setStories] = useState<StorySummary[]>([]);
   const [currentStory, setCurrentStory] = useState<StoryFull | null>(null);
   const [loadingStories, setLoadingStories] = useState<boolean>(true);
@@ -126,13 +407,22 @@ export default function App() {
     }
   });
   const [passwordInput, setPasswordInput] = useState<string>('');
-  const [adminTab, setAdminTab] = useState<'create' | 'manage' | 'legal'>('create');
+  const [adminTab, setAdminTab] = useState<'create' | 'manage' | 'topics' | 'legal'>('create');
   const [adminStories, setAdminStories] = useState<StoryFull[]>([]);
   const [editingStoryId, setEditingStoryId] = useState<string | null>(null);
 
-  // Story Form State
+  // Admin Topic Editor State
+  const firstTile = GRID_SECTIONS[0].items[0];
+  const [selectedAdminTopicId, setSelectedAdminTopicId] = useState<string>(firstTile.id);
+  const [draftTopicCards, setDraftTopicCards] = useState<TopicEntryCard[]>(() =>
+    topicOverrides[firstTile.id] || buildDefaultTopicEntries(firstTile)
+  );
+
+  // Story / Auto-Publish Form State
+  const [postKindInput, setPostKindInput] = useState<PostKind>('auto');
   const [titleInput, setTitleInput] = useState<string>('');
   const [categoryInput, setCategoryInput] = useState<string>('Prophets');
+  const [referenceInput, setReferenceInput] = useState<string>('');
   const [imageUrlInput, setImageUrlInput] = useState<string>('');
   const [excerptInput, setExcerptInput] = useState<string>('');
   const [contentInput, setContentInput] = useState<string>('');
@@ -173,11 +463,132 @@ export default function App() {
     }
   }, [bookmarks]);
 
+  useEffect(() => {
+    try {
+      localStorage.setItem('islamic_topic_cards', JSON.stringify(topicOverrides));
+    } catch {
+      // ignore storage errors
+    }
+  }, [topicOverrides]);
+
+  // Inject Google Translate script for any-world-language reading
+  useEffect(() => {
+    const id = 'google-translate-script';
+    if (document.getElementById(id)) return;
+
+    (window as unknown as { googleTranslateElementInit?: () => void }).googleTranslateElementInit = () => {
+      const gt = (window as unknown as {
+        google?: {
+          translate?: {
+            TranslateElement?: new (
+              opts: { pageLanguage: string; autoDisplay: boolean },
+              elId: string
+            ) => void;
+          };
+        };
+      }).google?.translate?.TranslateElement;
+      if (gt) {
+        new gt({ pageLanguage: 'en', autoDisplay: false }, 'google_translate_element');
+      }
+    };
+
+    const script = document.createElement('script');
+    script.id = id;
+    script.src = 'https://translate.google.com/translate_a/element.js?cb=googleTranslateElementInit';
+    script.async = true;
+    document.body.appendChild(script);
+  }, []);
+
+  const applyWorldLanguage = (langCode: string) => {
+    setWorldLang(langCode);
+    const domain = window.location.hostname;
+    if (!langCode) {
+      document.cookie = 'googtrans=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/;';
+      if (domain && domain !== 'localhost') {
+        document.cookie = `googtrans=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/; domain=.${domain};`;
+      }
+      window.location.reload();
+      return;
+    }
+
+    const cookieVal = `/auto/${langCode}`;
+    document.cookie = `googtrans=${cookieVal}; path=/;`;
+    if (domain && domain !== 'localhost') {
+      document.cookie = `googtrans=${cookieVal}; path=/; domain=.${domain};`;
+    }
+
+    const selectEl = document.querySelector('.goog-te-combo') as HTMLSelectElement | null;
+    if (selectEl) {
+      selectEl.value = langCode;
+      selectEl.dispatchEvent(new Event('change'));
+    } else {
+      window.location.reload();
+    }
+  };
+
+  const findTileById = (id: string): GridTileItem => {
+    for (const sec of GRID_SECTIONS) {
+      const found = sec.items.find((item) => item.id === id);
+      if (found) return found;
+    }
+    return firstTile;
+  };
+
+  const handleSelectAdminTopic = (id: string) => {
+    setSelectedAdminTopicId(id);
+    const tile = findTileById(id);
+    setDraftTopicCards(topicOverrides[id] || buildDefaultTopicEntries(tile));
+  };
+
+  const handleDraftCardChange = (
+    cardIdx: number,
+    field: keyof TopicEntryCard,
+    value: string
+  ) => {
+    setDraftTopicCards((prev) =>
+      prev.map((card, idx) => (idx === cardIdx ? { ...card, [field]: value } : card))
+    );
+  };
+
+  const handleSaveTopicCards = (e: React.FormEvent) => {
+    e.preventDefault();
+    setTopicOverrides((prev) => ({
+      ...prev,
+      [selectedAdminTopicId]: draftTopicCards
+    }));
+    const tile = findTileById(selectedAdminTopicId);
+    showToast('success', `"${tile.title}" save ho gaya`);
+  };
+
+  const handleResetTopicCards = () => {
+    const tile = findTileById(selectedAdminTopicId);
+    const defaults = buildDefaultTopicEntries(tile);
+    setDraftTopicCards(defaults);
+    setTopicOverrides((prev) => {
+      const next = { ...prev };
+      delete next[selectedAdminTopicId];
+      return next;
+    });
+    showToast('success', `"${tile.title}" default par reset ho gaya`);
+  };
+
   const goHome = () => {
     setView('home');
+    setActiveTopic(null);
     setShowBookmarksOnly(false);
     setSelectedCategory('All');
     setSearchQuery('');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const openTopic = (item: GridTileItem) => {
+    if (item.id === 'hadees-roman') {
+      setScriptLang('roman');
+    } else if (item.id === 'hadees-hindi') {
+      setScriptLang('hindi');
+    }
+    setActiveTopic(item);
+    setView('topic');
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
@@ -413,8 +824,10 @@ export default function App() {
 
   const resetStoryForm = () => {
     setEditingStoryId(null);
+    setPostKindInput('auto');
     setTitleInput('');
     setCategoryInput('Prophets');
+    setReferenceInput('');
     setImageUrlInput('');
     setExcerptInput('');
     setContentInput('');
@@ -423,6 +836,7 @@ export default function App() {
 
   const startEditingStory = (story: StoryFull) => {
     setEditingStoryId(story.id);
+    setPostKindInput('story');
     setTitleInput(story.title);
     setCategoryInput(story.category);
     setImageUrlInput(story.imageUrl || '');
@@ -469,16 +883,43 @@ export default function App() {
     try {
       const compressed = await compressImageFile(file);
       setImageUrlInput(compressed);
-      showToast('success', 'Story image attach ho gayi');
+      showToast('success', 'Image attach ho gayi');
     } catch {
       showToast('error', 'Image attach karne mein dikkat aayi');
     }
   };
 
-  const handleSaveStory = async (e: React.FormEvent) => {
+  const handlePublishAutoOrStory = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!titleInput.trim() || !contentInput.trim()) {
-      showToast('error', 'Title and story content are required');
+      showToast('error', 'Title and content are required');
+      return;
+    }
+
+    const autoRoute = detectAutoDestination(titleInput, contentInput, postKindInput);
+
+    // If auto-routed to a topic card (Dua / Hadees / Quote) and not editing an existing story
+    if (!editingStoryId && statusInput === 'published' && autoRoute.destination === 'topic' && autoRoute.targetTopicId) {
+      const targetTile = findTileById(autoRoute.targetTopicId);
+      const existingCards = topicOverrides[targetTile.id] || buildDefaultTopicEntries(targetTile);
+      const newCard: TopicEntryCard = {
+        id: `${targetTile.id}-${Date.now()}`,
+        subLabel: `${targetTile.section} • ${targetTile.title}`,
+        heading: titleInput.trim(),
+        narratorOrIntro: excerptInput.trim() || 'Published via Admin Auto-Router',
+        bodyHindi: contentInput.trim(),
+        bodyRoman: contentInput.trim(),
+        reference: referenceInput.trim() || 'Published Entry'
+      };
+      const updatedCards = [newCard, ...existingCards];
+      setTopicOverrides((prev) => ({
+        ...prev,
+        [targetTile.id]: updatedCards
+      }));
+      showToast('success', `"${targetTile.title}" section mein auto-publish ho gaya`);
+      resetStoryForm();
+      setActiveTopic(targetTile);
+      setView('topic');
       return;
     }
 
@@ -488,9 +929,12 @@ export default function App() {
       excerptInput.trim() ||
       contentInput.trim().slice(0, 160).replace(/\s+\S*$/, '') + '...';
 
+    const resolvedCategory =
+      postKindInput === 'auto' ? autoRoute.storyCategory : categoryInput;
+
     const payload = {
       title: titleInput.trim(),
-      category: categoryInput,
+      category: resolvedCategory,
       imageUrl: imageUrlInput.trim() || undefined,
       excerpt: computedExcerpt,
       content: contentInput.trim(),
@@ -515,7 +959,7 @@ export default function App() {
       });
 
       if (!res.ok) throw new Error('API save failed');
-      showToast('success', editingStoryId ? 'Story updated' : 'Story published');
+      showToast('success', editingStoryId ? 'Updated' : `Published in ${resolvedCategory}`);
       resetStoryForm();
       fetchAdminStories(adminToken);
       fetchStories();
@@ -533,7 +977,7 @@ export default function App() {
         );
         if (saveLocalFallbackStories(updated)) {
           setAdminStories(updated);
-          showToast('success', 'Story updated locally');
+          showToast('success', 'Updated locally');
           resetStoryForm();
           fetchStories();
         }
@@ -547,7 +991,7 @@ export default function App() {
         const updated = [created, ...existing];
         if (saveLocalFallbackStories(updated)) {
           setAdminStories(updated);
-          showToast('success', 'Story saved locally');
+          showToast('success', `Published in ${resolvedCategory}`);
           resetStoryForm();
           fetchStories();
         }
@@ -562,14 +1006,14 @@ export default function App() {
         headers: { Authorization: `Bearer ${adminToken}` }
       });
       if (!res.ok) throw new Error('Delete failed');
-      showToast('success', 'Story deleted');
+      showToast('success', 'Deleted');
       fetchAdminStories(adminToken);
       fetchStories();
     } catch {
       const updated = loadLocalFallbackStories().filter((item) => item.id !== id);
       saveLocalFallbackStories(updated);
       setAdminStories(updated);
-      showToast('success', 'Story deleted locally');
+      showToast('success', 'Deleted locally');
       fetchStories();
     }
   };
@@ -622,8 +1066,23 @@ export default function App() {
     return true;
   });
 
+  const q = searchQuery.trim().toLowerCase();
+  const filteredSections = GRID_SECTIONS.map((sec) => ({
+    ...sec,
+    items: q
+      ? sec.items.filter(
+          (item) =>
+            item.title.toLowerCase().includes(q) ||
+            item.section.toLowerCase().includes(q)
+        )
+      : sec.items
+  })).filter((sec) => sec.items.length > 0);
+
   const activeLegalPage = legalPages[currentLegalSlug] || DEFAULT_LEGAL_PAGES[currentLegalSlug];
   const liveWordCount = contentInput.trim() ? contentInput.trim().split(/\s+/).filter(Boolean).length : 0;
+  const topicCards = activeTopic
+    ? topicOverrides[activeTopic.id] || buildDefaultTopicEntries(activeTopic)
+    : [];
 
   return (
     <div
@@ -633,6 +1092,9 @@ export default function App() {
           : 'bg-[#FAF8F5] text-stone-900'
       }`}
     >
+      {/* Hidden Google Translate Container */}
+      <div id="google_translate_element" className="hidden" />
+
       {/* Toast Notification */}
       {toast && (
         <div className="fixed top-4 right-4 z-50 max-w-sm">
@@ -665,7 +1127,7 @@ export default function App() {
             : 'bg-[#FAF8F5]/90 border-stone-200/90'
         }`}
       >
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-2 sm:gap-3">
+        <div className="max-w-6xl mx-auto px-3 sm:px-6 h-16 flex items-center justify-between gap-2">
           {/* Brand Logo */}
           <button
             type="button"
@@ -673,7 +1135,7 @@ export default function App() {
               handleBrandSecretTap();
               goHome();
             }}
-            className="flex items-center gap-2.5 text-left focus:outline-none group shrink-0"
+            className="flex items-center gap-2 text-left focus:outline-none group shrink-0"
             title="Home"
           >
             <div
@@ -685,7 +1147,7 @@ export default function App() {
             >
               IS
             </div>
-            <div className="hidden xs:block sm:block">
+            <div className="hidden sm:block">
               <span className="font-serif font-bold text-base sm:text-lg tracking-tight block leading-none">
                 Islamic Stories
               </span>
@@ -699,8 +1161,25 @@ export default function App() {
             </div>
           </button>
 
-          {/* Right Navigation Controls */}
+          {/* Right Navigation & World Language Switcher */}
           <div className="flex items-center gap-1.5 sm:gap-2 overflow-x-auto no-scrollbar">
+            <select
+              aria-label="Choose reading language"
+              value={worldLang}
+              onChange={(e) => applyWorldLanguage(e.target.value)}
+              className={`px-2 py-1.5 rounded-lg text-xs font-medium border focus:outline-none shrink-0 ${
+                darkMode
+                  ? 'bg-stone-900 text-amber-200 border-stone-700'
+                  : 'bg-white text-stone-800 border-stone-200'
+              }`}
+            >
+              {WORLD_LANGUAGES.map((lng) => (
+                <option key={lng.code || 'orig'} value={lng.code}>
+                  {lng.label}
+                </option>
+              ))}
+            </select>
+
             <button
               type="button"
               onClick={goHome}
@@ -715,13 +1194,14 @@ export default function App() {
               }`}
             >
               <Home className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
-              <span>Home</span>
+              <span className="hidden xs:inline">Home</span>
             </button>
 
             <button
               type="button"
               onClick={() => {
                 setView('home');
+                setActiveTopic(null);
                 setShowBookmarksOnly((prev) => !prev);
               }}
               className={`inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium border transition-colors shrink-0 ${
@@ -735,16 +1215,7 @@ export default function App() {
               }`}
             >
               <BookmarkCheck className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
-              <span className="hidden sm:inline">Saved</span>
-              <span
-                className={`text-[11px] px-1.5 py-0.2 rounded-full ${
-                  showBookmarksOnly && view === 'home'
-                    ? 'bg-white/20 text-white'
-                    : darkMode
-                    ? 'bg-stone-800 text-stone-300'
-                    : 'bg-stone-100 text-stone-600'
-                }`}
-              >
+              <span className="text-[11px] px-1.5 py-0.2 rounded-full bg-black/5 dark:bg-white/10">
                 {bookmarks.length}
               </span>
             </button>
@@ -767,10 +1238,9 @@ export default function App() {
 
       {/* Main Content */}
       <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-8">
-        {/* VIEW 1: HOME / STORY DIRECTORY */}
+        {/* VIEW 1: HOME / ICON GRID + STORY DIRECTORY */}
         {view === 'home' && (
           <div>
-            {/* Editorial Hero */}
             <section
               className={`rounded-2xl p-6 sm:p-10 mb-8 border ${
                 darkMode
@@ -787,7 +1257,7 @@ export default function App() {
                   }`}
                 >
                   <BookOpen className="w-3.5 h-3.5" />
-                  <span>Long-Form Narrative Archive</span>
+                  <span>Duas, Quotes, Teachings &amp; Stories</span>
                 </div>
                 <h1 className="font-serif text-3xl sm:text-5xl font-bold tracking-tight leading-[1.15] mb-4">
                   Timeless Stories of Faith, Character &amp; Wisdom
@@ -797,11 +1267,10 @@ export default function App() {
                     darkMode ? 'text-stone-300' : 'text-stone-600'
                   }`}
                 >
-                  Read thoughtful stories drawn from prophetic journeys, noble companions,
-                  moral reflections, and Islamic history—crafted for calm, focused reading.
+                  Read in any language using the top language selector, and publish stories,
+                  quotes, or duas straight into their section from Admin.
                 </p>
 
-                {/* Search Input */}
                 <div className="relative">
                   <Search
                     className={`w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 ${
@@ -812,7 +1281,7 @@ export default function App() {
                     type="text"
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
-                    placeholder="Search stories by title, theme, or topic..."
+                    placeholder="Search duas, quotes, topics, or stories..."
                     className={`w-full pl-10 pr-9 py-2.5 rounded-xl text-sm border focus:outline-none focus:ring-2 transition-all ${
                       darkMode
                         ? 'bg-stone-900/90 border-stone-700 text-stone-100 placeholder-stone-500 focus:ring-emerald-700'
@@ -833,7 +1302,49 @@ export default function App() {
               </div>
             </section>
 
-            {/* Category Filter Pills */}
+            {/* Categorized Icon Grid Sections */}
+            {!showBookmarksOnly && (
+              <div className="space-y-8 mb-12">
+                {filteredSections.map((sec) => (
+                  <section key={sec.title}>
+                    <div className="flex items-center gap-2 mb-3.5">
+                      <Sparkles className="w-4 h-4 text-[#B47B2B] dark:text-amber-400 shrink-0" />
+                      <h2 className="font-bold text-base sm:text-lg tracking-tight">
+                        {sec.title}
+                      </h2>
+                    </div>
+
+                    <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 gap-2.5 sm:gap-3.5">
+                      {sec.items.map((item) => (
+                        <button
+                          key={item.id}
+                          type="button"
+                          onClick={() => openTopic(item)}
+                          className={`group rounded-2xl p-3 sm:p-4 border text-center flex flex-col items-center justify-center gap-2 transition-all duration-150 hover:-translate-y-0.5 ${
+                            darkMode
+                              ? 'bg-[#161918] border-stone-800/90 hover:border-amber-700/60'
+                              : 'bg-white border-stone-200/80 shadow-[0_2px_10px_rgba(0,0,0,0.03)] hover:border-amber-300'
+                          }`}
+                        >
+                          <div
+                            className={`w-10 h-10 rounded-xl flex items-center justify-center ${
+                              darkMode ? 'bg-amber-950/50' : 'bg-[#FBF5E8]'
+                            }`}
+                          >
+                            {renderTileIcon(item.iconKey)}
+                          </div>
+                          <span className="text-[11px] sm:text-xs font-medium leading-tight line-clamp-2">
+                            {item.title}
+                          </span>
+                        </button>
+                      ))}
+                    </div>
+                  </section>
+                ))}
+              </div>
+            )}
+
+            {/* Stories Archive Section */}
             <div className="flex items-center justify-between gap-4 mb-6 flex-wrap">
               <div className="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar">
                 {CATEGORIES.map((category) => {
@@ -873,7 +1384,6 @@ export default function App() {
               </p>
             </div>
 
-            {/* Stories Grid */}
             {loadingStories ? (
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                 {[1, 2, 3, 4, 5, 6].map((n) => (
@@ -898,7 +1408,7 @@ export default function App() {
               </div>
             ) : filteredStories.length === 0 ? (
               <div
-                className={`text-center py-16 px-6 rounded-2xl border ${
+                className={`text-center py-12 px-6 rounded-2xl border ${
                   darkMode
                     ? 'bg-stone-900/50 border-stone-800'
                     : 'bg-white border-stone-200'
@@ -943,7 +1453,6 @@ export default function App() {
                       }`}
                     >
                       <div>
-                        {/* Story Image or Monogram Badge */}
                         <div className="flex items-start justify-between gap-3 mb-4">
                           {story.imageUrl ? (
                             <img
@@ -987,12 +1496,10 @@ export default function App() {
                           </div>
                         )}
 
-                        {/* Title */}
                         <h2 className="font-serif text-xl font-bold leading-snug mb-2.5 group-hover:text-emerald-700 dark:group-hover:text-emerald-400 transition-colors">
                           {story.title}
                         </h2>
 
-                        {/* Excerpt */}
                         <p
                           className={`text-sm leading-relaxed line-clamp-3 mb-5 ${
                             darkMode ? 'text-stone-400' : 'text-stone-600'
@@ -1002,7 +1509,6 @@ export default function App() {
                         </p>
                       </div>
 
-                      {/* Footer Meta */}
                       <div
                         className={`pt-4 border-t flex items-center justify-between text-xs ${
                           darkMode
@@ -1052,7 +1558,100 @@ export default function App() {
           </div>
         )}
 
-        {/* VIEW 2: STORY READER */}
+        {/* VIEW 2: TOPIC & HADEES / DUA / QUOTE READER */}
+        {view === 'topic' && activeTopic && (
+          <div className="max-w-3xl mx-auto">
+            <div className="flex items-center justify-between gap-3 mb-5 flex-wrap">
+              <button
+                type="button"
+                onClick={goHome}
+                className={`inline-flex items-center gap-2 text-sm font-medium px-3.5 py-2 rounded-xl border transition-colors ${
+                  darkMode
+                    ? 'bg-stone-900 border-stone-700 text-stone-200 hover:bg-stone-800'
+                    : 'bg-white border-stone-200 text-stone-700 hover:bg-stone-100'
+                }`}
+              >
+                <ArrowLeft className="w-4 h-4" />
+                <span>Back to Home</span>
+              </button>
+
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setScriptLang('hindi')}
+                  className={`px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-semibold border transition-colors ${
+                    scriptLang === 'hindi'
+                      ? 'bg-[#EA580C] text-white border-[#EA580C]'
+                      : darkMode
+                      ? 'bg-stone-900 text-stone-300 border-stone-700'
+                      : 'bg-white text-stone-700 border-stone-300'
+                  }`}
+                >
+                  हिन्दी में हदीस
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setScriptLang('roman')}
+                  className={`px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-semibold border transition-colors ${
+                    scriptLang === 'roman'
+                      ? 'bg-[#EA580C] text-white border-[#EA580C]'
+                      : darkMode
+                      ? 'bg-stone-900 text-stone-300 border-stone-700'
+                      : 'bg-white text-stone-700 border-stone-300'
+                  }`}
+                >
+                  ROMAN URDU
+                </button>
+              </div>
+            </div>
+
+            <div className="mb-6">
+              <p className="text-xs font-medium text-[#B47B2B] dark:text-amber-400 mb-1">
+                {activeTopic.section}
+              </p>
+              <h1 className="font-serif text-2xl sm:text-4xl font-bold">
+                {activeTopic.title}
+              </h1>
+            </div>
+
+            <div className="space-y-5">
+              {topicCards.map((entry) => (
+                <div key={entry.id}>
+                  <p className="text-xs font-semibold text-stone-500 dark:text-stone-400 mb-2">
+                    ● {entry.subLabel}
+                  </p>
+                  <div
+                    className={`rounded-2xl p-5 sm:p-6 border ${
+                      darkMode
+                        ? 'bg-[#161918] border-stone-800'
+                        : 'bg-white border-stone-200/90 shadow-xs'
+                    }`}
+                  >
+                    <h2 className="font-bold text-lg sm:text-xl mb-1.5">
+                      {entry.heading}
+                    </h2>
+                    <p
+                      className={`text-xs sm:text-sm mb-3 ${
+                        darkMode ? 'text-stone-400' : 'text-stone-500'
+                      }`}
+                    >
+                      {entry.narratorOrIntro}
+                    </p>
+                    <p className="text-sm sm:text-base leading-relaxed whitespace-pre-line mb-4">
+                      {scriptLang === 'hindi' ? entry.bodyHindi : entry.bodyRoman}
+                    </p>
+                    <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#991B1B] dark:text-amber-300">
+                      <span className="w-2 h-2 rounded-sm bg-[#991B1B] dark:bg-amber-300 inline-block" />
+                      <span>{entry.reference}</span>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* VIEW 3: STORY READER */}
         {view === 'story' && (
           <div className="max-w-3xl mx-auto">
             <div className="flex items-center justify-between gap-3 mb-6">
@@ -1206,7 +1805,7 @@ export default function App() {
           </div>
         )}
 
-        {/* VIEW 3: LEGAL / POLICY PAGES */}
+        {/* VIEW 4: LEGAL / POLICY PAGES */}
         {view === 'legal' && activeLegalPage && (
           <div className="max-w-3xl mx-auto">
             <button
@@ -1243,7 +1842,7 @@ export default function App() {
           </div>
         )}
 
-        {/* VIEW 4: ADMIN CONSOLE */}
+        {/* VIEW 5: ADMIN CONSOLE */}
         {view === 'admin' && (
           <div className="max-w-4xl mx-auto">
             <div className="flex items-center justify-between gap-3 mb-6">
@@ -1289,7 +1888,7 @@ export default function App() {
                     darkMode ? 'text-stone-400' : 'text-stone-600'
                   }`}
                 >
-                  Enter your administrator password to publish 2,000-word stories with images or edit policy pages.
+                  Enter your administrator password to auto-publish stories, quotes, or duas into their section.
                 </p>
 
                 <form onSubmit={handleAdminLogin} className="space-y-4">
@@ -1319,7 +1918,6 @@ export default function App() {
               </div>
             ) : (
               <div>
-                {/* Admin Tabs */}
                 <div className="flex items-center gap-2 mb-6 flex-wrap">
                   <button
                     type="button"
@@ -1332,7 +1930,7 @@ export default function App() {
                         : 'bg-white text-stone-700 border-stone-200'
                     }`}
                   >
-                    {editingStoryId ? 'Edit Story' : 'New Story'}
+                    {editingStoryId ? 'Edit Story' : 'Auto Publish'}
                   </button>
                   <button
                     type="button"
@@ -1349,6 +1947,19 @@ export default function App() {
                   </button>
                   <button
                     type="button"
+                    onClick={() => setAdminTab('topics')}
+                    className={`px-4 py-2 rounded-xl text-sm font-medium border ${
+                      adminTab === 'topics'
+                        ? 'bg-[#14532D] text-white border-[#14532D]'
+                        : darkMode
+                        ? 'bg-stone-900 text-stone-300 border-stone-800'
+                        : 'bg-white text-stone-700 border-stone-200'
+                    }`}
+                  >
+                    Topics &amp; Duas
+                  </button>
+                  <button
+                    type="button"
                     onClick={() => setAdminTab('legal')}
                     className={`px-4 py-2 rounded-xl text-sm font-medium border ${
                       adminTab === 'legal'
@@ -1362,10 +1973,9 @@ export default function App() {
                   </button>
                 </div>
 
-                {/* Tab 1: Create / Edit Story */}
                 {adminTab === 'create' && (
                   <form
-                    onSubmit={handleSaveStory}
+                    onSubmit={handlePublishAutoOrStory}
                     className={`rounded-2xl p-6 sm:p-8 border space-y-5 ${
                       darkMode
                         ? 'bg-[#161918] border-stone-800'
@@ -1373,9 +1983,14 @@ export default function App() {
                     }`}
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <h2 className="font-serif text-xl font-bold">
-                        {editingStoryId ? 'Edit Story' : 'Publish New Story'}
-                      </h2>
+                      <div>
+                        <h2 className="font-serif text-xl font-bold">
+                          {editingStoryId ? 'Edit Story' : 'Publish Anything (Auto-Section)'}
+                        </h2>
+                        <p className="text-xs text-stone-500 dark:text-stone-400 mt-0.5">
+                          Dua, Hadees, Quote ya Story likhkar Publish karein—khud apne sahi section mein jayega.
+                        </p>
+                      </div>
                       {editingStoryId && (
                         <button
                           type="button"
@@ -1387,27 +2002,31 @@ export default function App() {
                       )}
                     </div>
 
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                       <div>
                         <label className="block text-xs font-semibold uppercase tracking-wider mb-1.5">
-                          Title
+                          Type / Routing
                         </label>
-                        <input
-                          type="text"
-                          value={titleInput}
-                          onChange={(e) => setTitleInput(e.target.value)}
-                          placeholder="Story title"
+                        <select
+                          value={postKindInput}
+                          onChange={(e) => setPostKindInput(e.target.value as PostKind)}
                           className={`w-full px-3.5 py-2.5 rounded-xl text-sm border ${
                             darkMode
                               ? 'bg-stone-900 border-stone-700 text-stone-100'
                               : 'bg-[#FAF8F5] border-stone-200 text-stone-900'
                           }`}
-                        />
+                        >
+                          <option value="auto">Auto Detect (Khud Chune)</option>
+                          <option value="dua">Dua Section</option>
+                          <option value="hadees">Hadees Section</option>
+                          <option value="quote">Quotes / Baatein</option>
+                          <option value="story">Stories Archive</option>
+                        </select>
                       </div>
 
                       <div>
                         <label className="block text-xs font-semibold uppercase tracking-wider mb-1.5">
-                          Category
+                          Story Category
                         </label>
                         <select
                           value={categoryInput}
@@ -1425,12 +2044,45 @@ export default function App() {
                           ))}
                         </select>
                       </div>
+
+                      <div>
+                        <label className="block text-xs font-semibold uppercase tracking-wider mb-1.5">
+                          Hawala / Reference
+                        </label>
+                        <input
+                          type="text"
+                          value={referenceInput}
+                          onChange={(e) => setReferenceInput(e.target.value)}
+                          placeholder="e.g. Sahih Bukhari / Quran"
+                          className={`w-full px-3.5 py-2.5 rounded-xl text-sm border ${
+                            darkMode
+                              ? 'bg-stone-900 border-stone-700 text-stone-100'
+                              : 'bg-[#FAF8F5] border-stone-200 text-stone-900'
+                          }`}
+                        />
+                      </div>
                     </div>
 
-                    {/* Image Upload + URL */}
                     <div>
                       <label className="block text-xs font-semibold uppercase tracking-wider mb-1.5">
-                        Story Image (Optional)
+                        Title / Heading
+                      </label>
+                      <input
+                        type="text"
+                        value={titleInput}
+                        onChange={(e) => setTitleInput(e.target.value)}
+                        placeholder="Title likhein..."
+                        className={`w-full px-3.5 py-2.5 rounded-xl text-sm border ${
+                          darkMode
+                            ? 'bg-stone-900 border-stone-700 text-stone-100'
+                            : 'bg-[#FAF8F5] border-stone-200 text-stone-900'
+                        }`}
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-semibold uppercase tracking-wider mb-1.5">
+                        Image (Optional)
                       </label>
                       <div className="flex flex-col sm:flex-row gap-3">
                         <label
@@ -1481,13 +2133,13 @@ export default function App() {
 
                     <div>
                       <label className="block text-xs font-semibold uppercase tracking-wider mb-1.5">
-                        Excerpt (Optional)
+                        Short Summary / Excerpt (Optional)
                       </label>
                       <input
                         type="text"
                         value={excerptInput}
                         onChange={(e) => setExcerptInput(e.target.value)}
-                        placeholder="Short summary shown on story card..."
+                        placeholder="Short summary..."
                         className={`w-full px-3.5 py-2.5 rounded-xl text-sm border ${
                           darkMode
                             ? 'bg-stone-900 border-stone-700 text-stone-100'
@@ -1499,17 +2151,17 @@ export default function App() {
                     <div>
                       <div className="flex items-center justify-between mb-1.5">
                         <label className="block text-xs font-semibold uppercase tracking-wider">
-                          Full Story Content
+                          Full Content (Story / Quote / Dua / Hadees)
                         </label>
                         <span className="text-xs text-stone-500">
-                          {liveWordCount} / 2,000 words
+                          {liveWordCount} words
                         </span>
                       </div>
                       <textarea
-                        rows={12}
+                        rows={11}
                         value={contentInput}
                         onChange={(e) => setContentInput(e.target.value)}
-                        placeholder="Write up to 2,000 words..."
+                        placeholder="Yahan apna content likhein..."
                         className={`w-full px-3.5 py-2.5 rounded-xl text-sm border leading-relaxed ${
                           darkMode
                             ? 'bg-stone-900 border-stone-700 text-stone-100'
@@ -1536,14 +2188,13 @@ export default function App() {
                         type="submit"
                         className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-semibold bg-[#14532D] text-white hover:bg-[#0f3f22]"
                       >
-                        <Save className="w-4 h-4" />
-                        <span>{editingStoryId ? 'Update Story' : 'Publish Story'}</span>
+                        <Send className="w-4 h-4" />
+                        <span>{editingStoryId ? 'Update Story' : 'Publish Now'}</span>
                       </button>
                     </div>
                   </form>
                 )}
 
-                {/* Tab 2: Manage Stories */}
                 {adminTab === 'manage' && (
                   <div className="space-y-3">
                     {adminStories.length === 0 ? (
@@ -1554,7 +2205,7 @@ export default function App() {
                             : 'bg-white border-stone-200 text-stone-500'
                         }`}
                       >
-                        No stories found. Create your first story in the New Story tab.
+                        No stories found. Create your first story in the Auto Publish tab.
                       </div>
                     ) : (
                       adminStories.map((story) => (
@@ -1604,7 +2255,180 @@ export default function App() {
                   </div>
                 )}
 
-                {/* Tab 3: Edit Policy Pages */}
+                {adminTab === 'topics' && (
+                  <form
+                    onSubmit={handleSaveTopicCards}
+                    className={`rounded-2xl p-6 sm:p-8 border space-y-6 ${
+                      darkMode
+                        ? 'bg-[#161918] border-stone-800'
+                        : 'bg-white border-stone-200'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-3 flex-wrap">
+                      <div>
+                        <h2 className="font-serif text-xl font-bold">Edit Topics, Duas &amp; Hadees</h2>
+                        <p className="text-xs text-stone-500 dark:text-stone-400 mt-0.5">
+                          Kisi bhi icon topic ka Hindi, Roman Urdu aur Hawala yahin se badlein.
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={handleResetTopicCards}
+                        className="text-xs font-medium px-3 py-1.5 rounded-lg border border-stone-300 dark:border-stone-700 hover:bg-stone-100 dark:hover:bg-stone-800"
+                      >
+                        Reset Default
+                      </button>
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-semibold uppercase tracking-wider mb-1.5">
+                        Select Topic Tile
+                      </label>
+                      <select
+                        value={selectedAdminTopicId}
+                        onChange={(e) => handleSelectAdminTopic(e.target.value)}
+                        className={`w-full px-3.5 py-2.5 rounded-xl text-sm border ${
+                          darkMode
+                            ? 'bg-stone-900 border-stone-700 text-stone-100'
+                            : 'bg-[#FAF8F5] border-stone-200 text-stone-900'
+                        }`}
+                      >
+                        {GRID_SECTIONS.map((sec) => (
+                          <optgroup key={sec.title} label={sec.title}>
+                            {sec.items.map((item) => (
+                              <option key={item.id} value={item.id}>
+                                {item.title}
+                              </option>
+                            ))}
+                          </optgroup>
+                        ))}
+                      </select>
+                    </div>
+
+                    <div className="space-y-6">
+                      {draftTopicCards.map((card, idx) => (
+                        <div
+                          key={card.id}
+                          className={`rounded-xl p-4 sm:p-5 border space-y-3.5 ${
+                            darkMode
+                              ? 'bg-stone-900/50 border-stone-800'
+                              : 'bg-[#FAF8F5] border-stone-200/80'
+                          }`}
+                        >
+                          <p className="text-xs font-bold uppercase tracking-wider text-[#B47B2B] dark:text-amber-400">
+                            Card #{idx + 1}
+                          </p>
+
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <div>
+                              <label className="block text-xs font-semibold mb-1">
+                                Top Label
+                              </label>
+                              <input
+                                type="text"
+                                value={card.subLabel}
+                                onChange={(e) => handleDraftCardChange(idx, 'subLabel', e.target.value)}
+                                className={`w-full px-3 py-2 rounded-lg text-sm border ${
+                                  darkMode
+                                    ? 'bg-stone-900 border-stone-700 text-stone-100'
+                                    : 'bg-white border-stone-200 text-stone-900'
+                                }`}
+                              />
+                            </div>
+                            <div>
+                              <label className="block text-xs font-semibold mb-1">
+                                Card Heading
+                              </label>
+                              <input
+                                type="text"
+                                value={card.heading}
+                                onChange={(e) => handleDraftCardChange(idx, 'heading', e.target.value)}
+                                className={`w-full px-3 py-2 rounded-lg text-sm border ${
+                                  darkMode
+                                    ? 'bg-stone-900 border-stone-700 text-stone-100'
+                                    : 'bg-white border-stone-200 text-stone-900'
+                                }`}
+                              />
+                            </div>
+                          </div>
+
+                          <div>
+                            <label className="block text-xs font-semibold mb-1">
+                              Narrator / Intro Line
+                            </label>
+                            <input
+                              type="text"
+                              value={card.narratorOrIntro}
+                              onChange={(e) => handleDraftCardChange(idx, 'narratorOrIntro', e.target.value)}
+                              className={`w-full px-3 py-2 rounded-lg text-sm border ${
+                                darkMode
+                                  ? 'bg-stone-900 border-stone-700 text-stone-100'
+                                  : 'bg-white border-stone-200 text-stone-900'
+                              }`}
+                            />
+                          </div>
+
+                          <div>
+                            <label className="block text-xs font-semibold mb-1">
+                              Hindi Text (हिन्दी में हदीस / दुआ)
+                            </label>
+                            <textarea
+                              rows={4}
+                              value={card.bodyHindi}
+                              onChange={(e) => handleDraftCardChange(idx, 'bodyHindi', e.target.value)}
+                              className={`w-full px-3 py-2 rounded-lg text-sm border leading-relaxed ${
+                                darkMode
+                                  ? 'bg-stone-900 border-stone-700 text-stone-100'
+                                  : 'bg-white border-stone-200 text-stone-900'
+                              }`}
+                            />
+                          </div>
+
+                          <div>
+                            <label className="block text-xs font-semibold mb-1">
+                              Roman Urdu Text
+                            </label>
+                            <textarea
+                              rows={4}
+                              value={card.bodyRoman}
+                              onChange={(e) => handleDraftCardChange(idx, 'bodyRoman', e.target.value)}
+                              className={`w-full px-3 py-2 rounded-lg text-sm border leading-relaxed ${
+                                darkMode
+                                  ? 'bg-stone-900 border-stone-700 text-stone-100'
+                                  : 'bg-white border-stone-200 text-stone-900'
+                              }`}
+                            />
+                          </div>
+
+                          <div>
+                            <label className="block text-xs font-semibold mb-1">
+                              Hawala / Book Reference
+                            </label>
+                            <input
+                              type="text"
+                              value={card.reference}
+                              onChange={(e) => handleDraftCardChange(idx, 'reference', e.target.value)}
+                              className={`w-full px-3 py-2 rounded-lg text-sm border ${
+                                darkMode
+                                  ? 'bg-stone-900 border-stone-700 text-stone-100'
+                                  : 'bg-white border-stone-200 text-stone-900'
+                              }`}
+                            />
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+
+                    <button
+                      type="submit"
+                      className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-semibold bg-[#14532D] text-white hover:bg-[#0f3f22]"
+                    >
+                      <Save className="w-4 h-4" />
+                      <span>Save Topic Content</span>
+                    </button>
+                  </form>
+                )}
+
                 {adminTab === 'legal' && (
                   <form
                     onSubmit={handleSaveLegal}
