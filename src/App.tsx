@@ -352,7 +352,6 @@ export default function App() {
     }
   });
 
-  // World Language Switcher (Google Translate cookie sync)
   const [worldLang, setWorldLang] = useState<string>(() => {
     try {
       const match = document.cookie.match(/(?:^|;\s*)googtrans=([^;]+)/);
@@ -398,7 +397,6 @@ export default function App() {
   const [currentLegalSlug, setCurrentLegalSlug] = useState<string>('about-us');
   const [legalPages, setLegalPages] = useState<LegalPages>({});
 
-  // Admin State
   const [adminToken, setAdminToken] = useState<string>(() => {
     try {
       return sessionStorage.getItem('islamic_admin_token') || '';
@@ -411,14 +409,12 @@ export default function App() {
   const [adminStories, setAdminStories] = useState<StoryFull[]>([]);
   const [editingStoryId, setEditingStoryId] = useState<string | null>(null);
 
-  // Admin Topic Editor State
   const firstTile = GRID_SECTIONS[0].items[0];
   const [selectedAdminTopicId, setSelectedAdminTopicId] = useState<string>(firstTile.id);
   const [draftTopicCards, setDraftTopicCards] = useState<TopicEntryCard[]>(() =>
     topicOverrides[firstTile.id] || buildDefaultTopicEntries(firstTile)
   );
 
-  // Story / Auto-Publish Form State
   const [postKindInput, setPostKindInput] = useState<PostKind>('auto');
   const [titleInput, setTitleInput] = useState<string>('');
   const [categoryInput, setCategoryInput] = useState<string>('Prophets');
@@ -428,15 +424,12 @@ export default function App() {
   const [contentInput, setContentInput] = useState<string>('');
   const [statusInput, setStatusInput] = useState<'draft' | 'published'>('published');
 
-  // Legal Form State
   const [editLegalSlug, setEditLegalSlug] = useState<string>('about-us');
   const [editLegalTitle, setEditLegalTitle] = useState<string>('');
   const [editLegalContent, setEditLegalContent] = useState<string>('');
 
-  // Toast / Feedback Banner
   const [toast, setToast] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
 
-  // Secret Tap Trigger for Admin Access (5 taps on brand logo)
   const tapCountRef = useRef<number>(0);
   const tapTimerRef = useRef<number | null>(null);
 
@@ -471,7 +464,6 @@ export default function App() {
     }
   }, [topicOverrides]);
 
-  // Inject Google Translate script for any-world-language reading
   useEffect(() => {
     const id = 'google-translate-script';
     if (document.getElementById(id)) return;
@@ -898,7 +890,6 @@ export default function App() {
 
     const autoRoute = detectAutoDestination(titleInput, contentInput, postKindInput);
 
-    // If auto-routed to a topic card (Dua / Hadees / Quote) and not editing an existing story
     if (!editingStoryId && statusInput === 'published' && autoRoute.destination === 'topic' && autoRoute.targetTopicId) {
       const targetTile = findTileById(autoRoute.targetTopicId);
       const existingCards = topicOverrides[targetTile.id] || buildDefaultTopicEntries(targetTile);
@@ -1092,10 +1083,8 @@ export default function App() {
           : 'bg-[#FAF8F5] text-stone-900'
       }`}
     >
-      {/* Hidden Google Translate Container */}
       <div id="google_translate_element" className="hidden" />
 
-      {/* Toast Notification */}
       {toast && (
         <div className="fixed top-4 right-4 z-50 max-w-sm">
           <div
@@ -1119,7 +1108,6 @@ export default function App() {
         </div>
       )}
 
-      {/* Top Header */}
       <header
         className={`sticky top-0 z-30 border-b backdrop-blur-md transition-colors ${
           darkMode
@@ -1128,7 +1116,6 @@ export default function App() {
         }`}
       >
         <div className="max-w-6xl mx-auto px-3 sm:px-6 h-16 flex items-center justify-between gap-2">
-          {/* Brand Logo */}
           <button
             type="button"
             onClick={() => {
@@ -1161,7 +1148,6 @@ export default function App() {
             </div>
           </button>
 
-          {/* Right Navigation & World Language Switcher */}
           <div className="flex items-center gap-1.5 sm:gap-2 overflow-x-auto no-scrollbar">
             <select
               aria-label="Choose reading language"
@@ -1236,9 +1222,7 @@ export default function App() {
         </div>
       </header>
 
-      {/* Main Content */}
       <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-8">
-        {/* VIEW 1: HOME / ICON GRID + STORY DIRECTORY */}
         {view === 'home' && (
           <div>
             <section
@@ -1302,7 +1286,6 @@ export default function App() {
               </div>
             </section>
 
-            {/* Categorized Icon Grid Sections */}
             {!showBookmarksOnly && (
               <div className="space-y-8 mb-12">
                 {filteredSections.map((sec) => (
@@ -1344,7 +1327,6 @@ export default function App() {
               </div>
             )}
 
-            {/* Stories Archive Section */}
             <div className="flex items-center justify-between gap-4 mb-6 flex-wrap">
               <div className="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar">
                 {CATEGORIES.map((category) => {
@@ -1558,7 +1540,6 @@ export default function App() {
           </div>
         )}
 
-        {/* VIEW 2: TOPIC & HADEES / DUA / QUOTE READER */}
         {view === 'topic' && activeTopic && (
           <div className="max-w-3xl mx-auto">
             <div className="flex items-center justify-between gap-3 mb-5 flex-wrap">
@@ -1651,7 +1632,6 @@ export default function App() {
           </div>
         )}
 
-        {/* VIEW 3: STORY READER */}
         {view === 'story' && (
           <div className="max-w-3xl mx-auto">
             <div className="flex items-center justify-between gap-3 mb-6">
@@ -1805,7 +1785,6 @@ export default function App() {
           </div>
         )}
 
-        {/* VIEW 4: LEGAL / POLICY PAGES */}
         {view === 'legal' && activeLegalPage && (
           <div className="max-w-3xl mx-auto">
             <button
@@ -1842,7 +1821,6 @@ export default function App() {
           </div>
         )}
 
-        {/* VIEW 5: ADMIN CONSOLE */}
         {view === 'admin' && (
           <div className="max-w-4xl mx-auto">
             <div className="flex items-center justify-between gap-3 mb-6">
@@ -2510,7 +2488,6 @@ export default function App() {
         )}
       </main>
 
-      {/* Footer */}
       <footer
         className={`border-t mt-12 py-8 px-4 sm:px-6 ${
           darkMode
