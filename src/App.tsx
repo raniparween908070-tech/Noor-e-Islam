@@ -341,6 +341,56 @@ export default function App() {
   useEffect(() => { localStorage.setItem('is_saved', JSON.stringify(bookmarks)); }, [bookmarks]);
   useEffect(() => { localStorage.setItem('is_legal', JSON.stringify(legalMap)); }, [legalMap]);
 
+  // Load latest site state from Cloudflare KV on startup
+  useEffect(() => {
+    let active = true;
+    fetch('/api/data')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!active || !data || typeof data !== 'object') return;
+        const nextTopics = data.topics && typeof data.topics === 'object' ? data.topics : {};
+        const nextStories = Array.isArray(data.stories) ? data.stories : [];
+        const nextLegal = data.legal && typeof data.legal === 'object'
+          ? { ...DEFAULT_LEGAL, ...data.legal }
+          : DEFAULT_LEGAL;
+
+        setTopicMap(nextTopics);
+        setStories(nextStories);
+        setLegalMap(nextLegal);
+        setEditLegalTitle(nextLegal[legalSlug]?.title || '');
+        setEditLegalBody(nextLegal[legalSlug]?.content || '');
+
+        localStorage.setItem('is_topics', JSON.stringify(nextTopics));
+        localStorage.setItem('is_stories', JSON.stringify(nextStories));
+        localStorage.setItem('is_legal', JSON.stringify(nextLegal));
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const syncToKV = async (
+    nextTopics: Record<string, TopicCard[]>,
+    nextStories: StoryItem[],
+    nextLegal: Record<string, { title: string; content: string }>
+  ) => {
+    try {
+      const res = await fetch('/api/data', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          topics: nextTopics,
+          stories: nextStories,
+          legal: nextLegal
+        })
+      });
+      return res.ok;
+    } catch {
+      return false;
+    }
+  };
+
   useEffect(() => {
     if (document.getElementById('gt-init')) return;
     (window as unknown as { googleTranslateElementInit?: () => void }).googleTranslateElementInit = () => {
@@ -407,7 +457,7 @@ export default function App() {
     r.readAsDataURL(f);
   };
 
-  const handlePublish = (e: React.FormEvent) => {
+  const handlePublish = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!title.trim() || !content.trim()) return notify(false, 'Title aur content likhein');
     const route = autoRoutePost(title, content, postType, publishTargetBox);
@@ -423,9 +473,12 @@ export default function App() {
         bodyRoman: content.trim(),
         reference: refInput.trim() || 'Published'
       };
-      setTopicMap((prev) => ({ ...prev, [t.id]: [card, ...(prev[t.id] || defaultCards(t))] }));
+      const nextTopics = { ...topicMap, [t.id]: [card, ...(topicMap[t.id] || defaultCards(t))] };
+      setTopicMap(nextTopics);
+      if (t.id === selTopic.id) setDraftCards(nextTopics[t.id]);
+      const ok = await syncToKV(nextTopics, stories, legalMap);
       setTitle(''); setExcerpt(''); setContent(''); setRefInput(''); setImgInput('');
-      notify(true, `"${t.title}" box mein publish ho gaya`);
+      notify(ok, ok ? `"${t.title}" box mein KV par publish ho gaya` : `"${t.title}" local mein save hua (KV check karein)`);
       setActiveTopic(t); setView('topic');
       return;
     }
@@ -442,9 +495,13 @@ export default function App() {
       status: 'published',
       imageUrl: imgInput || undefined
     };
-    setStories((prev) => editStoryId ? prev.map((x) => (x.id === editStoryId ? item : x)) : [item, ...prev]);
+    const nextStories = editStoryId
+      ? stories.map((x) => (x.id === editStoryId ? item : x))
+      : [item, ...stories];
+    setStories(nextStories);
+    const ok = await syncToKV(topicMap, nextStories, legalMap);
     setEditStoryId(null); setTitle(''); setExcerpt(''); setContent(''); setRefInput(''); setImgInput('');
-    notify(true, `"${item.category}" stories mein publish ho gaya`);
+    notify(ok, ok ? `"${item.category}" stories mein KV par publish ho gaya` : `"${item.category}" local mein save hua (KV check karein)`);
   };
 
   const q = search.trim().toLowerCase();
@@ -813,7 +870,18 @@ export default function App() {
                         </div>
                         <div className="flex gap-2 shrink-0">
                           <button type="button" onClick={() => { setEditStoryId(s.id); setTitle(s.title); setCatInput(s.category); setExcerpt(s.excerpt); setContent(s.content); setImgInput(s.imageUrl || ''); setAdminTab('publish'); }} className="p-2 rounded-lg border border-stone-300 dark:border-stone-700"><Edit3 className="w-4 h-4" /></button>
-                          <button type="button" onClick={() => setStories((p) => p.filter((x) => x.id !== s.id))} className="p-2 rounded-lg border border-red-300 text-red-600"><X className="w-4 h-4" /></button>
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              const nextStories = stories.filter((x) => x.id !== s.id);
+                              setStories(nextStories);
+                              const ok = await syncToKV(topicMap, nextStories, legalMap);
+                              notify(ok, ok ? 'Story KV se delete ho gayi' : 'Story local se delete hui');
+                            }}
+                            className="p-2 rounded-lg border border-red-300 text-red-600"
+                          >
+                            <X className="w-4 h-4" />
+                          </button>
                         </div>
                       </div>
                     ))}
@@ -821,7 +889,16 @@ export default function App() {
                 )}
 
                 {adminTab === 'topics' && (
-                  <form onSubmit={(e) => { e.preventDefault(); setTopicMap((p) => ({ ...p, [selTopic.id]: draftCards })); notify(true, `"${selTopic.title}" save ho gaya`); }} className={`rounded-2xl p-6 border space-y-5 ${dark ? 'bg-[#171a18] border-stone-800' : 'bg-white border-stone-200'}`}>
+                  <form
+                    onSubmit={async (e) => {
+                      e.preventDefault();
+                      const nextTopics = { ...topicMap, [selTopic.id]: draftCards };
+                      setTopicMap(nextTopics);
+                      const ok = await syncToKV(nextTopics, stories, legalMap);
+                      notify(ok, ok ? `"${selTopic.title}" KV par save ho gaya` : `"${selTopic.title}" local mein save hua`);
+                    }}
+                    className={`rounded-2xl p-6 border space-y-5 ${dark ? 'bg-[#171a18] border-stone-800' : 'bg-white border-stone-200'}`}
+                  >
                     <select
                       value={selTopicId}
                       onChange={(e) => {
@@ -855,7 +932,16 @@ export default function App() {
                 )}
 
                 {adminTab === 'legal' && (
-                  <form onSubmit={(e) => { e.preventDefault(); setLegalMap((p) => ({ ...p, [legalSlug]: { title: editLegalTitle, content: editLegalBody } })); notify(true, 'Policy save ho gayi'); }} className={`rounded-2xl p-6 border space-y-4 ${dark ? 'bg-[#171a18] border-stone-800' : 'bg-white border-stone-200'}`}>
+                  <form
+                    onSubmit={async (e) => {
+                      e.preventDefault();
+                      const nextLegal = { ...legalMap, [legalSlug]: { title: editLegalTitle, content: editLegalBody } };
+                      setLegalMap(nextLegal);
+                      const ok = await syncToKV(topicMap, stories, nextLegal);
+                      notify(ok, ok ? 'Policy KV par save ho gayi' : 'Policy local mein save hui');
+                    }}
+                    className={`rounded-2xl p-6 border space-y-4 ${dark ? 'bg-[#171a18] border-stone-800' : 'bg-white border-stone-200'}`}
+                  >
                     <select
                       value={legalSlug}
                       onChange={(e) => {
