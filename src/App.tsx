@@ -40,6 +40,10 @@ interface TopicCard {
 
 type PostType = 'auto' | 'story' | 'quote' | 'dua' | 'hadees';
 
+const WORKER_API_URL = 'https://YOUR-WORKER-SUBDOMAIN.workers.dev/api/islamic-ask';
+const MAX_ISLAMIC_QUESTIONS = 2;
+const ISLAMIC_Q_STORAGE_KEY = 'noor_e_islam_q_count_v1';
+
 const WORLD_LANGS = [
   { code: '', label: 'Original' },
   { code: 'hi', label: 'हिन्दी (Hindi)' },
@@ -288,6 +292,19 @@ export default function App() {
   const [activeTopic, setActiveTopic] = useState<GridTile | null>(null);
   const [scriptLang, setScriptLang] = useState<'hindi' | 'roman'>('hindi');
 
+  // Noor-e-Islam AI Assistant state (strict 2 questions limit)
+  const [islamicQuestion, setIslamicQuestion] = useState('');
+  const [islamicAnswer, setIslamicAnswer] = useState('');
+  const [islamicLoading, setIslamicLoading] = useState(false);
+  const [usedIslamicQuestions, setUsedIslamicQuestions] = useState<number>(() => {
+    try {
+      const n = parseInt(localStorage.getItem(ISLAMIC_Q_STORAGE_KEY) || '0', 10);
+      return Number.isNaN(n) ? 0 : Math.min(Math.max(n, 0), MAX_ISLAMIC_QUESTIONS);
+    } catch {
+      return 0;
+    }
+  });
+
   const [topicMap, setTopicMap] = useState<Record<string, TopicCard[]>>(() => {
     try { return JSON.parse(localStorage.getItem('is_topics') || '{}'); } catch { return {}; }
   });
@@ -340,6 +357,11 @@ export default function App() {
   useEffect(() => { localStorage.setItem('is_stories', JSON.stringify(stories)); }, [stories]);
   useEffect(() => { localStorage.setItem('is_saved', JSON.stringify(bookmarks)); }, [bookmarks]);
   useEffect(() => { localStorage.setItem('is_legal', JSON.stringify(legalMap)); }, [legalMap]);
+  useEffect(() => {
+    try {
+      localStorage.setItem(ISLAMIC_Q_STORAGE_KEY, String(Math.min(usedIslamicQuestions, MAX_ISLAMIC_QUESTIONS)));
+    } catch {}
+  }, [usedIslamicQuestions]);
 
   // Load latest site state from Cloudflare KV on startup
   useEffect(() => {
@@ -437,6 +459,49 @@ export default function App() {
     tapTimer.current = window.setTimeout(() => { taps.current = 0; }, 1800);
     if (taps.current >= 5) { taps.current = 0; setView('admin'); }
     else goHome();
+  };
+
+  const remainingIslamicQuestions = Math.max(MAX_ISLAMIC_QUESTIONS - usedIslamicQuestions, 0);
+  const isIslamicLimitReached = usedIslamicQuestions >= MAX_ISLAMIC_QUESTIONS;
+
+  const handleAskIslamicAI = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (isIslamicLimitReached || islamicLoading) return;
+
+    const cleanQ = islamicQuestion.trim();
+    if (!cleanQ) {
+      setIslamicAnswer('Pehle apna Islamic sawal likhein.');
+      return;
+    }
+
+    // Limit count pehle increment karein taaki refresh/retry se bypass na ho
+    const nextUsed = Math.min(usedIslamicQuestions + 1, MAX_ISLAMIC_QUESTIONS);
+    setUsedIslamicQuestions(nextUsed);
+    try {
+      localStorage.setItem(ISLAMIC_Q_STORAGE_KEY, String(nextUsed));
+    } catch {}
+
+    setIslamicLoading(true);
+    setIslamicAnswer('Jawab taiyaar ho raha hai...');
+
+    try {
+      const res = await fetch(WORKER_API_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ question: cleanQ })
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setIslamicAnswer(data.error || 'Jawab laane mein dikkat aayi, kripya thodi der baad try karein.');
+      } else {
+        setIslamicAnswer(data.answer || 'Jawab uplabdh nahi ho saka.');
+      }
+      setIslamicQuestion('');
+    } catch {
+      setIslamicAnswer('Network error aaya. Kripya baad mein koshish karein.');
+    } finally {
+      setIslamicLoading(false);
+    }
   };
 
   const onImagePick = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -618,7 +683,7 @@ export default function App() {
       <main className="flex-1 max-w-6xl w-full mx-auto px-3 sm:px-6 py-6">
         {view === 'home' && (
           <>
-            <div className="relative max-w-xl mb-7">
+            <div className="relative max-w-xl mb-6">
               <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-stone-400" />
               <input
                 value={search}
@@ -628,6 +693,75 @@ export default function App() {
               />
               {search && <button type="button" onClick={() => setSearch('')} className="absolute right-2.5 top-1/2 -translate-y-1/2"><X className="w-4 h-4 text-stone-400" /></button>}
             </div>
+
+            {/* Noor-e-Islam AI Assistant (Strictly 2 Questions Limit) */}
+            {!savedOnly && (
+              <section
+                aria-label="Noor-e-Islam AI Assistant"
+                className={`rounded-2xl p-4 sm:p-6 border mb-8 ${dark ? 'bg-[#171a18] border-stone-800' : 'bg-white border-amber-200/80 shadow-[0_2px_10px_rgba(0,0,0,0.03)]'}`}
+              >
+                <div className="flex items-center justify-between flex-wrap gap-2 mb-2">
+                  <div className="flex items-center gap-2">
+                    <Sparkles className="w-4 h-4 text-[#B47B2B] dark:text-amber-400" />
+                    <h2 className="font-serif font-bold text-base sm:text-lg">Noor-e-Islam AI Assistant</h2>
+                  </div>
+                  <span className="text-[11px] sm:text-xs font-bold px-3 py-1 rounded-full bg-amber-100 text-amber-900 border border-amber-300 dark:bg-amber-950/70 dark:text-amber-300 dark:border-amber-800">
+                    Only 2 Islamic question limit
+                  </span>
+                </div>
+
+                <p className="text-xs sm:text-sm text-stone-500 dark:text-stone-400 mb-2">
+                  Quran, Hadith, Namaz, Dua aur Islamic baaton ke baare mein sawal poochein. <strong>Only 2 Islamic question limit</strong> lagu hai.
+                </p>
+
+                <p className={`text-xs font-semibold mb-3 ${isIslamicLimitReached ? 'text-red-600 dark:text-red-400' : 'text-emerald-700 dark:text-emerald-400'}`}>
+                  {isIslamicLimitReached
+                    ? `Limit khatam ho gayi — Only 2 Islamic question limit reached (${remainingIslamicQuestions}/${MAX_ISLAMIC_QUESTIONS} left)`
+                    : `Remaining questions: ${remainingIslamicQuestions}/${MAX_ISLAMIC_QUESTIONS} • Only 2 Islamic question limit`}
+                </p>
+
+                <form onSubmit={handleAskIslamicAI} className="space-y-3">
+                  <textarea
+                    rows={2}
+                    value={islamicQuestion}
+                    disabled={isIslamicLimitReached || islamicLoading}
+                    onChange={(e) => setIslamicQuestion(e.target.value)}
+                    placeholder={
+                      isIslamicLimitReached
+                        ? 'Only 2 Islamic question limit khatam ho chuki hai.'
+                        : 'Apna Islamic sawal yahan likhein...'
+                    }
+                    className={`w-full px-3.5 py-2.5 rounded-xl text-sm border resize-none disabled:opacity-60 disabled:cursor-not-allowed ${dark ? 'bg-stone-900 border-stone-700' : 'bg-[#FAF8F5] border-stone-200'}`}
+                  />
+
+                  <div className="flex items-center justify-between flex-wrap gap-2">
+                    <button
+                      type="submit"
+                      disabled={isIslamicLimitReached || islamicLoading}
+                      className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-[#14532D] text-white disabled:opacity-50 disabled:cursor-not-allowed"
+                    >
+                      <Send className="w-3.5 h-3.5" />
+                      <span>
+                        {isIslamicLimitReached
+                          ? 'Limit Khatam (Only 2 Islamic question limit)'
+                          : islamicLoading
+                          ? 'Jawab aa raha hai...'
+                          : 'Sawal Poochein'}
+                      </span>
+                    </button>
+                    <span className="text-[11px] text-stone-500 dark:text-stone-400 font-medium">
+                      Only 2 Islamic question limit
+                    </span>
+                  </div>
+                </form>
+
+                {islamicAnswer && (
+                  <div className={`mt-4 p-3.5 rounded-xl border text-xs sm:text-sm leading-relaxed whitespace-pre-line ${dark ? 'bg-stone-900/90 border-stone-800' : 'bg-[#FAF8F5] border-stone-200'}`}>
+                    {islamicAnswer}
+                  </div>
+                )}
+              </section>
+            )}
 
             {!savedOnly && (
               <div className="space-y-8 mb-10">
