@@ -9,12 +9,17 @@ import {
   Globe, Layers, Rocket, Star, Flame, Droplets, Scale, Award, Send
 } from 'lucide-react';
 
+type SiteLang = 'en' | 'hi';
+
 interface StoryItem {
   id: string;
   title: string;
+  titleHi?: string;
   category: string;
   excerpt: string;
+  excerptHi?: string;
   content: string;
+  contentHi?: string;
   readTime: string;
   publishedAt: string;
   status: 'draft' | 'published';
@@ -24,7 +29,9 @@ interface StoryItem {
 interface GridTile {
   id: string;
   title: string;
+  titleHi: string;
   section: string;
+  sectionHi: string;
   iconKey: string;
 }
 
@@ -41,160 +48,164 @@ interface TopicCard {
 type PostType = 'auto' | 'story' | 'quote' | 'dua' | 'hadees';
 
 const WORKER_API_URL = 'https://noor-e-islam.mdsabbir1254783.workers.dev/api/islamic-ask';
-
 const MAX_ISLAMIC_QUESTIONS = 2;
 const ISLAMIC_Q_STORAGE_KEY = 'noor_e_islam_q_count_v1';
+const SITE_LANG_STORAGE_KEY = 'is_site_lang';
 
-const WORLD_LANGS = [
-  { code: '', label: 'Original' },
-  { code: 'hi', label: 'हिन्दी (Hindi)' },
-  { code: 'en', label: 'English' },
-  { code: 'ur', label: 'اردو (Urdu)' },
-  { code: 'ar', label: 'العربية (Arabic)' },
-  { code: 'bn', label: 'বাংলা (Bengali)' },
-  { code: 'ta', label: 'தமிழ் (Tamil)' },
-  { code: 'te', label: 'తెలుగు (Telugu)' },
-  { code: 'mr', label: 'मराठी (Marathi)' },
-  { code: 'tr', label: 'Türkçe (Turkish)' },
-  { code: 'id', label: 'Indonesia' },
-  { code: 'fr', label: 'Français' },
-  { code: 'es', label: 'Español' },
-  { code: 'de', label: 'Deutsch' },
-  { code: 'fa', label: 'فارسی' },
-  { code: 'zh-CN', label: '中文' }
-];
+const CATEGORY_LABELS: Record<string, { en: string; hi: string }> = {
+  All: { en: 'All', hi: 'सभी' },
+  Prophets: { en: 'Prophets', hi: 'पैग़म्बर' },
+  Sahaba: { en: 'Sahaba', hi: 'सहाबा' },
+  'Moral Hikmah': { en: 'Moral Hikmah', hi: 'नैतिक हिकमत' },
+  'Islamic History': { en: 'Islamic History', hi: 'इस्लामी इतिहास' },
+  Akhlaq: { en: 'Akhlaq', hi: 'अख़लाक़' },
+  Quotes: { en: 'Quotes', hi: 'अक़वाल' }
+};
 
 const CATEGORIES = ['All', 'Prophets', 'Sahaba', 'Moral Hikmah', 'Islamic History', 'Akhlaq', 'Quotes'];
 
-const MENU_GROUPS: { heading: string; links: { label: string; topicId?: string; category?: string }[] }[] = [
+const MENU_GROUPS: {
+  heading: string;
+  headingHi: string;
+  links: { label: string; labelHi: string; topicId?: string; category?: string }[];
+}[] = [
   {
     heading: 'Duas',
+    headingHi: 'दुआएँ',
     links: [
-      { label: 'Safar ki Dua in Hindi', topicId: 'safar-dua' },
-      { label: 'Humbistari ki Dua', topicId: 'humbistari-dua' },
-      { label: 'Dard ki Dua', topicId: 'dard-dua' },
-      { label: 'Nazar Utarne ki Dua', topicId: 'nazar-dua' },
-      { label: 'Bechaini ki Dua', topicId: 'bechaini-dua' },
-      { label: 'Sajde ki Dua', topicId: 'sajde-dua' }
+      { label: 'Safar ki Dua', labelHi: 'सफ़र की दुआ', topicId: 'safar-dua' },
+      { label: 'Humbistari ki Dua', labelHi: 'हमबिस्तरी की दुआ', topicId: 'humbistari-dua' },
+      { label: 'Dard ki Dua', labelHi: 'दर्द की दुआ', topicId: 'dard-dua' },
+      { label: 'Nazar Utarne ki Dua', labelHi: 'नज़र उतारने की दुआ', topicId: 'nazar-dua' },
+      { label: 'Bechaini ki Dua', labelHi: 'बेचैनी की दुआ', topicId: 'bechaini-dua' },
+      { label: 'Sajde ki Dua', labelHi: 'सजदे की दुआ', topicId: 'sajde-dua' }
     ]
   },
   {
     heading: 'Namaz',
+    headingHi: 'नमाज़',
     links: [
-      { label: 'Azan ke Baad ki Dua', topicId: 'azan-dua' },
-      { label: 'Namaz ka Tarika', topicId: 'namaz-tarika' },
-      { label: 'Namaz ki Surah in Hindi', topicId: 'namaz-surah' },
-      { label: 'Attahiyat Hindi mein', topicId: 'attahiyat-hindi' },
-      { label: 'Darood Sharif Hindi mein', topicId: 'darood-sharif' },
-      { label: 'Kalma in Hindi', topicId: 'kalma-hindi' }
+      { label: 'Azan ke Baad ki Dua', labelHi: 'अज़ान के बाद की दुआ', topicId: 'azan-dua' },
+      { label: 'Namaz ka Tarika', labelHi: 'नमाज़ का तरीक़ा', topicId: 'namaz-tarika' },
+      { label: 'Namaz ki Surah', labelHi: 'नमाज़ की सूरह', topicId: 'namaz-surah' },
+      { label: 'Attahiyat', labelHi: 'अत्तहियात', topicId: 'attahiyat-hindi' },
+      { label: 'Darood Sharif', labelHi: 'दरूद शरीफ़', topicId: 'darood-sharif' },
+      { label: 'Kalma', labelHi: 'कलिमा', topicId: 'kalma-hindi' }
     ]
   },
   {
     heading: 'Meaning & General',
+    headingHi: 'अर्थ और सामान्य',
     links: [
-      { label: 'Munafiq meaning in hindi', topicId: 'munafiq-meaning' },
-      { label: 'Inna lillahi wa inna ilayhi raji’un', topicId: 'inna-lillahi-meaning' },
-      { label: 'Jazakallah Khair meaning', topicId: 'jazakallah-khair' },
-      { label: 'Quran', topicId: 'quran-taruf' },
-      { label: 'Hadees', topicId: 'hadees-hindi' },
-      { label: 'Islamic Quiz', topicId: 'islamic-quiz' },
-      { label: 'Articles', category: 'All' }
+      { label: 'Munafiq Meaning', labelHi: 'मुनाफ़िक़ का अर्थ', topicId: 'munafiq-meaning' },
+      { label: 'Inna Lillahi Meaning', labelHi: 'इन्ना लिल्लाहि का अर्थ', topicId: 'inna-lillahi-meaning' },
+      { label: 'Jazakallah Khair Meaning', labelHi: 'जज़ाकल्लाह ख़ैर का अर्थ', topicId: 'jazakallah-khair' },
+      { label: 'Quran', labelHi: 'क़ुरआन', topicId: 'quran-taruf' },
+      { label: 'Hadees', labelHi: 'हदीस', topicId: 'hadees-hindi' },
+      { label: 'Islamic Quiz', labelHi: 'इस्लामी क्विज़', topicId: 'islamic-quiz' },
+      { label: 'Articles', labelHi: 'लेख', category: 'All' }
     ]
   }
 ];
 
-const GRID_SECTIONS: { title: string; items: GridTile[] }[] = [
+const GRID_SECTIONS: { title: string; titleHi: string; items: GridTile[] }[] = [
   {
     title: 'Quick Links',
+    titleHi: 'त्वरित लिंक',
     items: [
-      { id: 'hadees-hindi', title: 'Hadees in Hindi', section: 'Quick Links', iconKey: 'scroll' },
-      { id: 'hadees-roman', title: 'Hadees in Roman', section: 'Quick Links', iconKey: 'languages' },
-      { id: 'islamic-quiz', title: 'Islamic Quiz', section: 'Quick Links', iconKey: 'help' },
-      { id: 'quran-taruf', title: 'Quran ka Taruf', section: 'Quick Links', iconKey: 'book' },
-      { id: 'azan-dua', title: 'Azan ke Baad Dua', section: 'Quick Links', iconKey: 'mosque' },
-      { id: 'namaz-tarika', title: 'Namaz ka Tarika', section: 'Quick Links', iconKey: 'sparkles' },
-      { id: 'namaz-surah', title: 'Namaz ki Surah', section: 'Quick Links', iconKey: 'bookmarked' },
-      { id: 'attahiyat-hindi', title: 'Attahiyat Hindi', section: 'Quick Links', iconKey: 'scale' },
-      { id: 'munafiq-meaning', title: 'Munafiq Meaning', section: 'Quick Links', iconKey: 'users' },
-      { id: 'safar-dua', title: 'Safar ki Dua', section: 'Quick Links', iconKey: 'car' },
-      { id: 'humbistari-dua', title: 'Humbistari Dua', section: 'Quick Links', iconKey: 'heart' },
-      { id: 'dard-dua', title: 'Dard ki Dua', section: 'Quick Links', iconKey: 'activity' },
-      { id: 'nazar-dua', title: 'Nazar Utarne ki Dua', section: 'Quick Links', iconKey: 'eye' },
-      { id: 'darood-sharif', title: 'Darood Sharif', section: 'Quick Links', iconKey: 'award' },
-      { id: 'kalma-hindi', title: 'Kalma in Hindi', section: 'Quick Links', iconKey: 'moonstar' },
-      { id: 'jazakallah-khair', title: 'Jazakallah Khair', section: 'Quick Links', iconKey: 'smile' },
-      { id: 'sajde-dua', title: 'Sajde ki Dua', section: 'Quick Links', iconKey: 'compass' },
-      { id: 'subah-sham-dua', title: 'Subah aur Sham ki Duayein', section: 'Quick Links', iconKey: 'sunrise' }
+      { id: 'hadees-hindi', title: 'Hadees in Hindi', titleHi: 'हदीस हिन्दी में', section: 'Quick Links', sectionHi: 'त्वरित लिंक', iconKey: 'scroll' },
+      { id: 'hadees-roman', title: 'Hadees in Roman', titleHi: 'हदीस रोमन में', section: 'Quick Links', sectionHi: 'त्वरित लिंक', iconKey: 'languages' },
+      { id: 'islamic-quiz', title: 'Islamic Quiz', titleHi: 'इस्लामी क्विज़', section: 'Quick Links', sectionHi: 'त्वरित लिंक', iconKey: 'help' },
+      { id: 'quran-taruf', title: 'Introduction to Quran', titleHi: 'क़ुरआन का परिचय', section: 'Quick Links', sectionHi: 'त्वरित लिंक', iconKey: 'book' },
+      { id: 'azan-dua', title: 'Dua After Azan', titleHi: 'अज़ान के बाद की दुआ', section: 'Quick Links', sectionHi: 'त्वरित लिंक', iconKey: 'mosque' },
+      { id: 'namaz-tarika', title: 'Method of Namaz', titleHi: 'नमाज़ का तरीक़ा', section: 'Quick Links', sectionHi: 'त्वरित लिंक', iconKey: 'sparkles' },
+      { id: 'namaz-surah', title: 'Surahs for Namaz', titleHi: 'नमाज़ की सूरह', section: 'Quick Links', sectionHi: 'त्वरित लिंक', iconKey: 'bookmarked' },
+      { id: 'attahiyat-hindi', title: 'Attahiyat', titleHi: 'अत्तहियात', section: 'Quick Links', sectionHi: 'त्वरित लिंक', iconKey: 'scale' },
+      { id: 'munafiq-meaning', title: 'Munafiq Meaning', titleHi: 'मुनाफ़िक़ का अर्थ', section: 'Quick Links', sectionHi: 'त्वरित लिंक', iconKey: 'users' },
+      { id: 'safar-dua', title: 'Dua for Travel', titleHi: 'सफ़र की दुआ', section: 'Quick Links', sectionHi: 'त्वरित लिंक', iconKey: 'car' },
+      { id: 'humbistari-dua', title: 'Intimacy Dua', titleHi: 'हमबिस्तरी की दुआ', section: 'Quick Links', sectionHi: 'त्वरित लिंक', iconKey: 'heart' },
+      { id: 'dard-dua', title: 'Dua for Pain', titleHi: 'दर्द की दुआ', section: 'Quick Links', sectionHi: 'त्वरित लिंक', iconKey: 'activity' },
+      { id: 'nazar-dua', title: 'Dua for Evil Eye', titleHi: 'नज़र उतारने की दुआ', section: 'Quick Links', sectionHi: 'त्वरित लिंक', iconKey: 'eye' },
+      { id: 'darood-sharif', title: 'Darood Sharif', titleHi: 'दरूद शरीफ़', section: 'Quick Links', sectionHi: 'त्वरित लिंक', iconKey: 'award' },
+      { id: 'kalma-hindi', title: 'Kalma', titleHi: 'कलिमा', section: 'Quick Links', sectionHi: 'त्वरित लिंक', iconKey: 'moonstar' },
+      { id: 'jazakallah-khair', title: 'Jazakallah Khair', titleHi: 'जज़ाकल्लाह ख़ैर', section: 'Quick Links', sectionHi: 'त्वरित लिंक', iconKey: 'smile' },
+      { id: 'sajde-dua', title: 'Dua in Sajdah', titleHi: 'सजदे की दुआ', section: 'Quick Links', sectionHi: 'त्वरित लिंक', iconKey: 'compass' },
+      { id: 'subah-sham-dua', title: 'Morning & Evening Duas', titleHi: 'सुबह और शाम की दुआएँ', section: 'Quick Links', sectionHi: 'त्वरित लिंक', iconKey: 'sunrise' }
     ]
   },
   {
     title: 'Additional Duas & Prayers',
+    titleHi: 'अतिरिक्त दुआएँ और प्रार्थनाएँ',
     items: [
-      { id: 'bechaini-dua', title: 'Bechaini ki Dua', section: 'Additional Duas & Prayers', iconKey: 'smile' },
-      { id: 'darr-ghabrahat-dua', title: 'Darr aur Ghabrahat Dua', section: 'Additional Duas & Prayers', iconKey: 'shieldalert' },
-      { id: 'qabr-ziyarat-dua', title: 'Qabr Ki Ziyarat Dua', section: 'Additional Duas & Prayers', iconKey: 'mosque' },
-      { id: 'chand-dekhne-dua', title: 'Chand Dekhne ki Dua', section: 'Additional Duas & Prayers', iconKey: 'moonstar' },
-      { id: 'arafa-dua', title: 'Arafa ke din ki Dua', section: 'Additional Duas & Prayers', iconKey: 'sparkles' },
-      { id: 'sehri-iftari-dua', title: 'Sehri aur Iftari Dua', section: 'Additional Duas & Prayers', iconKey: 'utensils' },
-      { id: 'humbistari-tarika', title: 'Humbistari ka Tarika', section: 'Additional Duas & Prayers', iconKey: 'users' },
-      { id: 'dard-dua-2', title: 'Dard ki Dua', section: 'Additional Duas & Prayers', iconKey: 'heart' },
-      { id: 'bimar-pursi-dua', title: 'Bimar pursi ke waqt ki Dua', section: 'Additional Duas & Prayers', iconKey: 'activity' }
+      { id: 'bechaini-dua', title: 'Dua for Restlessness', titleHi: 'बेचैनी की दुआ', section: 'Additional Duas & Prayers', sectionHi: 'अतिरिक्त दुआएँ और प्रार्थनाएँ', iconKey: 'smile' },
+      { id: 'darr-ghabrahat-dua', title: 'Dua for Fear & Anxiety', titleHi: 'डर और घबराहट की दुआ', section: 'Additional Duas & Prayers', sectionHi: 'अतिरिक्त दुआएँ और प्रार्थनाएँ', iconKey: 'shieldalert' },
+      { id: 'qabr-ziyarat-dua', title: 'Graveyard Ziyarat Dua', titleHi: 'क़ब्र की ज़ियारत की दुआ', section: 'Additional Duas & Prayers', sectionHi: 'अतिरिक्त दुआएँ और प्रार्थनाएँ', iconKey: 'mosque' },
+      { id: 'chand-dekhne-dua', title: 'Dua on Seeing Moon', titleHi: 'चाँद देखने की दुआ', section: 'Additional Duas & Prayers', sectionHi: 'अतिरिक्त दुआएँ और प्रार्थनाएँ', iconKey: 'moonstar' },
+      { id: 'arafa-dua', title: 'Dua on Day of Arafa', titleHi: 'अरफ़ा के दिन की दुआ', section: 'Additional Duas & Prayers', sectionHi: 'अतिरिक्त दुआएँ और प्रार्थनाएँ', iconKey: 'sparkles' },
+      { id: 'sehri-iftari-dua', title: 'Sehri & Iftar Dua', titleHi: 'सहरी और इफ़्तार की दुआ', section: 'Additional Duas & Prayers', sectionHi: 'अतिरिक्त दुआएँ और प्रार्थनाएँ', iconKey: 'utensils' },
+      { id: 'humbistari-tarika', title: 'Etiquette of Intimacy', titleHi: 'हमबिस्तरी का तरीक़ा', section: 'Additional Duas & Prayers', sectionHi: 'अतिरिक्त दुआएँ और प्रार्थनाएँ', iconKey: 'users' },
+      { id: 'dard-dua-2', title: 'Dua for Relief from Pain', titleHi: 'दर्द से राहत की दुआ', section: 'Additional Duas & Prayers', sectionHi: 'अतिरिक्त दुआएँ और प्रार्थनाएँ', iconKey: 'heart' },
+      { id: 'bimar-pursi-dua', title: 'Dua When Visiting Sick', titleHi: 'बीमार की मिज़ाजपुर्सी की दुआ', section: 'Additional Duas & Prayers', sectionHi: 'अतिरिक्त दुआएँ और प्रार्थनाएँ', iconKey: 'activity' }
     ]
   },
   {
     title: 'Quran & Hadith',
+    titleHi: 'क़ुरआन और हदीस',
     items: [
-      { id: '40-rabbana-duas', title: '40 Rabbana Duas', section: 'Quran & Hadith', iconKey: 'book' },
-      { id: 'quran-taruf-2', title: 'Quran ka Taruf', section: 'Quran & Hadith', iconKey: 'bookmarked' },
-      { id: 'quran-hindi-pdf', title: 'Quran Hindi PDF', section: 'Quran & Hadith', iconKey: 'file' },
-      { id: 'bukhari-hindi-pdf', title: 'Sahih Bukhari Hindi (PDF)', section: 'Quran & Hadith', iconKey: 'file' },
-      { id: 'bukhari-roman-pdf', title: 'Sahih Bukhari Roman Urdu (PDF)', section: 'Quran & Hadith', iconKey: 'file' },
-      { id: 'hadees-acchi-baatein', title: 'Hadees ki Acchi Baatein', section: 'Quran & Hadith', iconKey: 'scroll' },
-      { id: 'moon-splitting-hadith', title: 'Moon Splitting in Hadith', section: 'Quran & Hadith', iconKey: 'moonstar' },
-      { id: '99-qeemti-baatein', title: '99 Qeemti Baatein', section: 'Quran & Hadith', iconKey: 'layers' },
-      { id: 'nikah-masail', title: 'Nikah ke Masail', section: 'Quran & Hadith', iconKey: 'heart' }
+      { id: '40-rabbana-duas', title: '40 Rabbana Duas', titleHi: '40 रब्बना दुआएँ', section: 'Quran & Hadith', sectionHi: 'क़ुरआन और हदीस', iconKey: 'book' },
+      { id: 'quran-taruf-2', title: 'About the Quran', titleHi: 'क़ुरआन का तारुफ़', section: 'Quran & Hadith', sectionHi: 'क़ुरआन और हदीस', iconKey: 'bookmarked' },
+      { id: 'quran-hindi-pdf', title: 'Quran Hindi PDF', titleHi: 'क़ुरआन हिन्दी PDF', section: 'Quran & Hadith', sectionHi: 'क़ुरआन और हदीस', iconKey: 'file' },
+      { id: 'bukhari-hindi-pdf', title: 'Sahih Bukhari Hindi (PDF)', titleHi: 'सहीह बुख़ारी हिन्दी (PDF)', section: 'Quran & Hadith', sectionHi: 'क़ुरआन और हदीस', iconKey: 'file' },
+      { id: 'bukhari-roman-pdf', title: 'Sahih Bukhari Roman (PDF)', titleHi: 'सहीह बुख़ारी रोमन (PDF)', section: 'Quran & Hadith', sectionHi: 'क़ुरआन और हदीस', iconKey: 'file' },
+      { id: 'hadees-acchi-baatein', title: 'Good Sayings of Hadith', titleHi: 'हदीस की अच्छी बातें', section: 'Quran & Hadith', sectionHi: 'क़ुरआन और हदीस', iconKey: 'scroll' },
+      { id: 'moon-splitting-hadith', title: 'Moon Splitting in Hadith', titleHi: 'चाँद के दो टुकड़े होने की हदीस', section: 'Quran & Hadith', sectionHi: 'क़ुरआन और हदीस', iconKey: 'moonstar' },
+      { id: '99-qeemti-baatein', title: '99 Precious Teachings', titleHi: '99 क़ीमती बातें', section: 'Quran & Hadith', sectionHi: 'क़ुरआन और हदीस', iconKey: 'layers' },
+      { id: 'nikah-masail', title: 'Nikah Rulings', titleHi: 'निकाह के मसाइल', section: 'Quran & Hadith', sectionHi: 'क़ुरआन और हदीस', iconKey: 'heart' }
     ]
   },
   {
     title: 'Islamic Teachings',
+    titleHi: 'इस्लामी शिक्षाएँ',
     items: [
-      { id: 'allah-parichay', title: 'Allah ka Parichay', section: 'Islamic Teachings', iconKey: 'crown' },
-      { id: 'islam-kitna-purana', title: 'Islam Dharm kitna Purana', section: 'Islamic Teachings', iconKey: 'globe' },
-      { id: 'aqiqah-tarika', title: 'Aqiqah kaise kare', section: 'Islamic Teachings', iconKey: 'baby' },
-      { id: 'astaghfar-dua', title: 'Astaghfar ki Dua', section: 'Islamic Teachings', iconKey: 'sparkles' },
-      { id: 'jume-ka-din', title: 'Jume ka Din (Friday)', section: 'Islamic Teachings', iconKey: 'calendar' },
-      { id: 'islamic-12-months', title: 'Islamic 12 Months', section: 'Islamic Teachings', iconKey: 'calendar' },
-      { id: 'inshallah-meaning', title: 'Inshallah Meaning', section: 'Islamic Teachings', iconKey: 'check' },
-      { id: 'inna-lillahi-meaning', title: 'Inna Lillahi wa Inna Ilayhi Rajiun', section: 'Islamic Teachings', iconKey: 'flame' },
-      { id: 'miya-biwi-huqooq', title: 'Miya Biwi ke Huqooq (PDF)', section: 'Islamic Teachings', iconKey: 'file' }
+      { id: 'allah-parichay', title: 'Knowing Allah', titleHi: 'अल्लाह का परिचय', section: 'Islamic Teachings', sectionHi: 'इस्लामी शिक्षाएँ', iconKey: 'crown' },
+      { id: 'islam-kitna-purana', title: 'How Old is Islam', titleHi: 'इस्लाम कितना पुराना है', section: 'Islamic Teachings', sectionHi: 'इस्लामी शिक्षाएँ', iconKey: 'globe' },
+      { id: 'aqiqah-tarika', title: 'How to Perform Aqiqah', titleHi: 'अक़ीक़ा कैसे करें', section: 'Islamic Teachings', sectionHi: 'इस्लामी शिक्षाएँ', iconKey: 'baby' },
+      { id: 'astaghfar-dua', title: 'Dua for Forgiveness', titleHi: 'इस्तिग़फ़ार की दुआ', section: 'Islamic Teachings', sectionHi: 'इस्लामी शिक्षाएँ', iconKey: 'sparkles' },
+      { id: 'jume-ka-din', title: 'Jumu’ah (Friday)', titleHi: 'जुमे का दिन (शुक्रवार)', section: 'Islamic Teachings', sectionHi: 'इस्लामी शिक्षाएँ', iconKey: 'calendar' },
+      { id: 'islamic-12-months', title: 'Islamic 12 Months', titleHi: 'इस्लामी 12 महीने', section: 'Islamic Teachings', sectionHi: 'इस्लामी शिक्षाएँ', iconKey: 'calendar' },
+      { id: 'inshallah-meaning', title: 'Inshallah Meaning', titleHi: 'इंशाअल्लाह का अर्थ', section: 'Islamic Teachings', sectionHi: 'इस्लामी शिक्षाएँ', iconKey: 'check' },
+      { id: 'inna-lillahi-meaning', title: 'Inna Lillahi Meaning', titleHi: 'इन्ना लिल्लाहि का अर्थ', section: 'Islamic Teachings', sectionHi: 'इस्लामी शिक्षाएँ', iconKey: 'flame' },
+      { id: 'miya-biwi-huqooq', title: 'Spousal Rights (PDF)', titleHi: 'मियाँ-बीवी के हुक़ूक़ (PDF)', section: 'Islamic Teachings', sectionHi: 'इस्लामी शिक्षाएँ', iconKey: 'file' }
     ]
   },
   {
     title: 'Eid & Special Occasions',
+    titleHi: 'ईद और ख़ास अवसर',
     items: [
-      { id: 'eid-namaz-tarika', title: 'Eid ki Namaz ka Tarika', section: 'Eid & Special Occasions', iconKey: 'mosque' },
-      { id: '12-rabi-ul-awwal', title: '12 Rabi ul Awwal', section: 'Eid & Special Occasions', iconKey: 'sparkles' },
-      { id: 'shab-e-meraj', title: 'Shab-e-Meraj', section: 'Eid & Special Occasions', iconKey: 'rocket' },
-      { id: 'shab-e-barat', title: 'Shab-e-Barat (15 Shaban)', section: 'Eid & Special Occasions', iconKey: 'moonstar' },
-      { id: 'shab-e-qadr', title: 'Shab-e-Qadr (Laylat ul Qadr)', section: 'Eid & Special Occasions', iconKey: 'star' },
-      { id: 'muharram-roza', title: 'Muharram ka Roza (Ashura)', section: 'Eid & Special Occasions', iconKey: 'calendar' },
-      { id: 'youm-e-arfa', title: 'Youm-e-Arfa (9 Zil Hijjah) Roza', section: 'Eid & Special Occasions', iconKey: 'compass' },
-      { id: 'maidane-hashr', title: 'Maidane Hashr Series (Index)', section: 'Eid & Special Occasions', iconKey: 'layers' },
-      { id: 'taziya-kya-hota-hai', title: 'Taziya kya hota hai?', section: 'Eid & Special Occasions', iconKey: 'mosque' }
+      { id: 'eid-namaz-tarika', title: 'Method of Eid Namaz', titleHi: 'ईद की नमाज़ का तरीक़ा', section: 'Eid & Special Occasions', sectionHi: 'ईद और ख़ास अवसर', iconKey: 'mosque' },
+      { id: '12-rabi-ul-awwal', title: '12 Rabi ul Awwal', titleHi: '12 रबीउल अव्वल', section: 'Eid & Special Occasions', sectionHi: 'ईद और ख़ास अवसर', iconKey: 'sparkles' },
+      { id: 'shab-e-meraj', title: 'Shab-e-Meraj', titleHi: 'शब-ए-मेराज', section: 'Eid & Special Occasions', sectionHi: 'ईद और ख़ास अवसर', iconKey: 'rocket' },
+      { id: 'shab-e-barat', title: 'Shab-e-Barat (15 Shaban)', titleHi: 'शब-ए-बरात (15 शाबान)', section: 'Eid & Special Occasions', sectionHi: 'ईद और ख़ास अवसर', iconKey: 'moonstar' },
+      { id: 'shab-e-qadr', title: 'Laylat ul Qadr', titleHi: 'लैलतुल क़द्र (शब-ए-क़द्र)', section: 'Eid & Special Occasions', sectionHi: 'ईद और ख़ास अवसर', iconKey: 'star' },
+      { id: 'muharram-roza', title: 'Muharram Fasting (Ashura)', titleHi: 'मुहर्रम का रोज़ा (आशूरा)', section: 'Eid & Special Occasions', sectionHi: 'ईद और ख़ास अवसर', iconKey: 'calendar' },
+      { id: 'youm-e-arfa', title: 'Day of Arafah Fast', titleHi: 'यौमे अरफ़ा का रोज़ा', section: 'Eid & Special Occasions', sectionHi: 'ईद और ख़ास अवसर', iconKey: 'compass' },
+      { id: 'maidane-hashr', title: 'Maidane Hashr Series', titleHi: 'मैदाने हश्र सीरीज़', section: 'Eid & Special Occasions', sectionHi: 'ईद और ख़ास अवसर', iconKey: 'layers' },
+      { id: 'taziya-kya-hota-hai', title: 'What is Taziya?', titleHi: 'ताज़िया क्या होता है?', section: 'Eid & Special Occasions', sectionHi: 'ईद और ख़ास अवसर', iconKey: 'mosque' }
     ]
   },
   {
     title: 'Historical & Prophet Stories',
+    titleHi: 'ऐतिहासिक और पैग़म्बरों की कहानियाँ',
     items: [
-      { id: 'allah-rehmat-waqia', title: 'Allah ki Rehmat ka Waqia', section: 'Historical & Prophet Stories', iconKey: 'heart' },
-      { id: 'qayamat-kab-aayegi', title: 'Qayamat Kab Aayegi', section: 'Historical & Prophet Stories', iconKey: 'clock' },
-      { id: 'history-dead-sea', title: 'History of Dead Sea', section: 'Historical & Prophet Stories', iconKey: 'droplets' },
-      { id: 'shaikh-abdul-qadir', title: 'Shaikh Abdul Qadir Jeelani (R.A)', section: 'Historical & Prophet Stories', iconKey: 'mosque' },
-      { id: 'ashab-e-feel', title: 'Ashab-e-Feel ka Waqiya', section: 'Historical & Prophet Stories', iconKey: 'shield' },
-      { id: 'seeratun-nabi-series', title: 'Seeratun Nabi Series', section: 'Historical & Prophet Stories', iconKey: 'book' },
-      { id: 'chand-do-tukdo-hadith', title: 'Kya Chand do Tukdo me bata tha?', section: 'Historical & Prophet Stories', iconKey: 'moonstar' },
-      { id: 'kunde-ki-niyaz', title: 'Kunde ki Niyaz ki Haqeeqat', section: 'Historical & Prophet Stories', iconKey: 'help' },
-      { id: 'dajjal-ki-haqeeqat', title: 'Dajjal ki Haqeeqat', section: 'Historical & Prophet Stories', iconKey: 'flame' }
+      { id: 'allah-rehmat-waqia', title: 'Incident of Allah’s Mercy', titleHi: 'अल्लाह की रहमत का वाक़िया', section: 'Historical & Prophet Stories', sectionHi: 'ऐतिहासिक और पैग़म्बरों की कहानियाँ', iconKey: 'heart' },
+      { id: 'qayamat-kab-aayegi', title: 'When Will Qayamat Come?', titleHi: 'क़यामत कब आएगी?', section: 'Historical & Prophet Stories', sectionHi: 'ऐतिहासिक और पैग़म्बरों की कहानियाँ', iconKey: 'clock' },
+      { id: 'history-dead-sea', title: 'History of Dead Sea', titleHi: 'मृत सागर (Dead Sea) का इतिहास', section: 'Historical & Prophet Stories', sectionHi: 'ऐतिहासिक और पैग़म्बरों की कहानियाँ', iconKey: 'droplets' },
+      { id: 'shaikh-abdul-qadir', title: 'Shaikh Abdul Qadir Jeelani (R.A)', titleHi: 'शेख़ अब्दुल क़ादिर जीलानी (र.)', section: 'Historical & Prophet Stories', sectionHi: 'ऐतिहासिक और पैग़म्बरों की कहानियाँ', iconKey: 'mosque' },
+      { id: 'ashab-e-feel', title: 'Story of Ashab-e-Feel', titleHi: 'असहाबे फ़ील का वाक़िया', section: 'Historical & Prophet Stories', sectionHi: 'ऐतिहासिक और पैग़म्बरों की कहानियाँ', iconKey: 'shield' },
+      { id: 'seeratun-nabi-series', title: 'Seeratun Nabi Series', titleHi: 'सीरतुन नबी सीरीज़', section: 'Historical & Prophet Stories', sectionHi: 'ऐतिहासिक और पैग़म्बरों की कहानियाँ', iconKey: 'book' },
+      { id: 'chand-do-tukdo-hadith', title: 'Did the Moon Split in Two?', titleHi: 'क्या चाँद दो टुकड़ों में बंटा था?', section: 'Historical & Prophet Stories', sectionHi: 'ऐतिहासिक और पैग़म्बरों की कहानियाँ', iconKey: 'moonstar' },
+      { id: 'kunde-ki-niyaz', title: 'Reality of Kunde ki Niyaz', titleHi: 'कुंडे की नियाज़ की हक़ीक़त', section: 'Historical & Prophet Stories', sectionHi: 'ऐतिहासिक और पैग़म्बरों की कहानियाँ', iconKey: 'help' },
+      { id: 'dajjal-ki-haqeeqat', title: 'Reality of Dajjal', titleHi: 'दज्जाल की हक़ीक़त', section: 'Historical & Prophet Stories', sectionHi: 'ऐतिहासिक और पैग़म्बरों की कहानियाँ', iconKey: 'flame' }
     ]
   }
 ];
@@ -273,25 +284,52 @@ function autoRoutePost(title: string, content: string, kind: PostType, selectedT
   };
 }
 
-const DEFAULT_LEGAL: Record<string, { title: string; content: string }> = {
-  'about-us': { title: 'About Us', content: 'Authentic Islamic stories, duas, hadees, and reflections in a clean reading layout.' },
-  'contact-us': { title: 'Contact Us', content: 'Email: editorial@islamicstories.example' },
-  'privacy-policy': { title: 'Privacy Policy', content: 'Bookmarks, theme settings, and local edits are stored in your browser.' },
-  'terms-and-conditions': { title: 'Terms and Conditions', content: 'For personal and educational reading.' },
-  'disclaimer': { title: 'Disclaimer', content: 'Consult qualified scholars for specific religious rulings.' }
+const DEFAULT_LEGAL: Record<string, { title: string; titleHi: string; content: string; contentHi: string }> = {
+  'about-us': {
+    title: 'About Us',
+    titleHi: 'हमारे बारे में',
+    content: 'Authentic Islamic stories, duas, hadees, and reflections in a clean bilingual reading layout.',
+    contentHi: 'एक साफ़ और आसान पढ़ने योग्य लेआउट में प्रामाणिक इस्लामी कहानियाँ, दुआएँ, हदीस और सीख।'
+  },
+  'contact-us': {
+    title: 'Contact Us',
+    titleHi: 'संपर्क करें',
+    content: 'Email: editorial@islamicstories.example',
+    contentHi: 'ईमेल: editorial@islamicstories.example'
+  },
+  'privacy-policy': {
+    title: 'Privacy Policy',
+    titleHi: 'गोपनीयता नीति',
+    content: 'Bookmarks, language/theme settings, and local edits are stored in your browser.',
+    contentHi: 'बुकमार्क, भाषा/थीम सेटिंग्स और स्थानीय बदलाव आपके ब्राउज़र में सहेजे जाते हैं।'
+  },
+  'terms-and-conditions': {
+    title: 'Terms and Conditions',
+    titleHi: 'नियम और शर्तें',
+    content: 'For personal and educational reading.',
+    contentHi: 'व्यक्तिगत और शैक्षिक पठन के लिए।'
+  },
+  'disclaimer': {
+    title: 'Disclaimer',
+    titleHi: 'अस्वीकरण',
+    content: 'Consult qualified scholars for specific religious rulings.',
+    contentHi: 'विशिष्ट धार्मिक मसलों और फ़तवों के लिए योग्य आलिमों से परामर्श करें।'
+  }
 };
 
 export default function App() {
-  const [dark, setDark] = useState(() => localStorage.getItem('is_dark') === 'true');
-  const [worldLang, setWorldLang] = useState(() => {
-    const m = document.cookie.match(/(?:^|;\s*)googtrans=([^;]+)/);
-    return m ? decodeURIComponent(m[1]).split('/')[2] || '' : '';
+  const [siteLang, setSiteLang] = useState<SiteLang>(() => {
+    const saved = localStorage.getItem(SITE_LANG_STORAGE_KEY);
+    return saved === 'hi' ? 'hi' : 'en';
   });
+
+  const t = (enText: string, hiText: string) => (siteLang === 'hi' ? hiText : enText);
+
+  const [dark, setDark] = useState(() => localStorage.getItem('is_dark') === 'true');
   const [view, setView] = useState<'home' | 'topic' | 'story' | 'legal' | 'admin'>('home');
   const [drawerOpen, setDrawerOpen] = useState(false);
-  const [drawerTab, setDrawerTab] = useState<'hinglish' | 'hindi'>('hinglish');
   const [activeTopic, setActiveTopic] = useState<GridTile | null>(null);
-  const [scriptLang, setScriptLang] = useState<'hindi' | 'roman'>('hindi');
+  const [scriptLang, setScriptLang] = useState<'hindi' | 'roman'>(siteLang === 'hi' ? 'hindi' : 'roman');
 
   // Noor-e-Islam AI Assistant state (strict 2 questions limit)
   const [islamicQuestion, setIslamicQuestion] = useState('');
@@ -320,8 +358,16 @@ export default function App() {
     try { return JSON.parse(localStorage.getItem('is_saved') || '[]'); } catch { return []; }
   });
   const [legalSlug, setLegalSlug] = useState('about-us');
-  const [legalMap, setLegalMap] = useState<Record<string, { title: string; content: string }>>(() => {
-    try { return { ...DEFAULT_LEGAL, ...JSON.parse(localStorage.getItem('is_legal') || '{}') }; } catch { return DEFAULT_LEGAL; }
+  const [legalMap, setLegalMap] = useState<Record<string, { title: string; titleHi?: string; content: string; contentHi?: string }>>(() => {
+    try {
+      const parsed = JSON.parse(localStorage.getItem('is_legal') || '{}');
+      return {
+        ...DEFAULT_LEGAL,
+        ...parsed
+      };
+    } catch {
+      return DEFAULT_LEGAL;
+    }
   });
 
   const [adminUnlocked, setAdminUnlocked] = useState(() => sessionStorage.getItem('is_admin') === '1');
@@ -331,11 +377,14 @@ export default function App() {
   const [postType, setPostType] = useState<PostType>('auto');
   const [publishTargetBox, setPublishTargetBox] = useState<string>('auto-box');
   const [title, setTitle] = useState('');
+  const [titleHiInput, setTitleHiInput] = useState('');
   const [catInput, setCatInput] = useState('Prophets');
   const [refInput, setRefInput] = useState('');
   const [imgInput, setImgInput] = useState('');
   const [excerpt, setExcerpt] = useState('');
+  const [excerptHiInput, setExcerptHiInput] = useState('');
   const [content, setContent] = useState('');
+  const [contentHiInput, setContentHiInput] = useState('');
 
   const allTiles = GRID_SECTIONS.flatMap((s) => s.items);
   const [selTopicId, setSelTopicId] = useState(allTiles[0].id);
@@ -352,6 +401,12 @@ export default function App() {
     setToast({ ok, msg });
     window.setTimeout(() => setToast(null), 3000);
   };
+
+  useEffect(() => {
+    localStorage.setItem(SITE_LANG_STORAGE_KEY, siteLang);
+    document.documentElement.lang = siteLang;
+    setScriptLang(siteLang === 'hi' ? 'hindi' : 'roman');
+  }, [siteLang]);
 
   useEffect(() => { localStorage.setItem('is_dark', String(dark)); }, [dark]);
   useEffect(() => { localStorage.setItem('is_topics', JSON.stringify(topicMap)); }, [topicMap]);
@@ -396,7 +451,7 @@ export default function App() {
   const syncToKV = async (
     nextTopics: Record<string, TopicCard[]>,
     nextStories: StoryItem[],
-    nextLegal: Record<string, { title: string; content: string }>
+    nextLegal: Record<string, { title: string; titleHi?: string; content: string; contentHi?: string }>
   ) => {
     try {
       const res = await fetch('/api/data', {
@@ -414,34 +469,6 @@ export default function App() {
     }
   };
 
-  useEffect(() => {
-    if (document.getElementById('gt-init')) return;
-    (window as unknown as { googleTranslateElementInit?: () => void }).googleTranslateElementInit = () => {
-      const El = (window as unknown as {
-        google?: { translate?: { TranslateElement?: new (o: { pageLanguage: string; autoDisplay: boolean }, id: string) => void } };
-      }).google?.translate?.TranslateElement;
-      if (El) new El({ pageLanguage: 'en', autoDisplay: false }, 'gt_box');
-    };
-    const sc = document.createElement('script');
-    sc.id = 'gt-init';
-    sc.src = 'https://translate.google.com/translate_a/element.js?cb=googleTranslateElementInit';
-    sc.async = true;
-    document.body.appendChild(sc);
-  }, []);
-
-  const changeWorldLang = (code: string) => {
-    setWorldLang(code);
-    if (!code) {
-      document.cookie = 'googtrans=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/;';
-      window.location.reload();
-      return;
-    }
-    document.cookie = `googtrans=/auto/${code}; path=/;`;
-    const combo = document.querySelector('.goog-te-combo') as HTMLSelectElement | null;
-    if (combo) { combo.value = code; combo.dispatchEvent(new Event('change')); }
-    else window.location.reload();
-  };
-
   const goHome = () => {
     setView('home'); setActiveTopic(null); setSavedOnly(false); setCategory('All'); setSearch('');
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -449,7 +476,8 @@ export default function App() {
 
   const openTopic = (item: GridTile) => {
     if (item.id === 'hadees-roman') setScriptLang('roman');
-    if (item.id === 'hadees-hindi') setScriptLang('hindi');
+    else if (item.id === 'hadees-hindi') setScriptLang('hindi');
+    else setScriptLang(siteLang === 'hi' ? 'hindi' : 'roman');
     setActiveTopic(item); setView('topic'); setDrawerOpen(false);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
@@ -471,11 +499,10 @@ export default function App() {
 
     const cleanQ = islamicQuestion.trim();
     if (!cleanQ) {
-      setIslamicAnswer('Pehle apna Islamic sawal likhein.');
+      setIslamicAnswer(t('Please enter your Islamic question first.', 'पहले अपना इस्लामी सवाल लिखें।'));
       return;
     }
 
-    // Limit count pehle increment karein taaki refresh/retry se bypass na ho
     const nextUsed = Math.min(usedIslamicQuestions + 1, MAX_ISLAMIC_QUESTIONS);
     setUsedIslamicQuestions(nextUsed);
     try {
@@ -483,23 +510,23 @@ export default function App() {
     } catch {}
 
     setIslamicLoading(true);
-    setIslamicAnswer('Jawab taiyaar ho raha hai...');
+    setIslamicAnswer(t('Preparing your answer...', 'जवाब तैयार हो रहा है...'));
 
     try {
       const res = await fetch(WORKER_API_URL, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ question: cleanQ })
+        body: JSON.stringify({ question: cleanQ, language: siteLang })
       });
       const data = await res.json();
       if (!res.ok) {
-        setIslamicAnswer(data.error || 'Jawab laane mein dikkat aayi, kripya thodi der baad try karein.');
+        setIslamicAnswer(data.error || t('Could not fetch answer, please try again later.', 'जवाब लाने में समस्या आई, कृपया बाद में कोशिश करें।'));
       } else {
-        setIslamicAnswer(data.answer || 'Jawab uplabdh nahi ho saka.');
+        setIslamicAnswer(data.answer || t('No answer available.', 'जवाब उपलब्ध नहीं हो सका।'));
       }
       setIslamicQuestion('');
     } catch {
-      setIslamicAnswer('Network error aaya. Kripya baad mein koshish karein.');
+      setIslamicAnswer(t('Network error occurred. Please try again later.', 'नेटवर्क त्रुटि आई। कृपया बाद में कोशिश करें।'));
     } finally {
       setIslamicLoading(false);
     }
@@ -525,27 +552,34 @@ export default function App() {
 
   const handlePublish = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!title.trim() || !content.trim()) return notify(false, 'Title aur content likhein');
+    if (!title.trim() || !content.trim()) {
+      return notify(false, t('Enter title and content', 'शीर्षक और सामग्री लिखें'));
+    }
     const route = autoRoutePost(title, content, postType, publishTargetBox);
 
     if (!editStoryId && route.isTopic && route.topicId) {
-      const t = allTiles.find((x) => x.id === route.topicId) || allTiles[0];
+      const targetTile = allTiles.find((x) => x.id === route.topicId) || allTiles[0];
       const card: TopicCard = {
-        id: `${t.id}-${Date.now()}`,
-        subLabel: `${t.section} • ${t.title}`,
+        id: `${targetTile.id}-${Date.now()}`,
+        subLabel: siteLang === 'hi' ? `${targetTile.sectionHi} • ${targetTile.titleHi}` : `${targetTile.section} • ${targetTile.title}`,
         heading: title.trim(),
-        narrator: excerpt.trim() || 'Published via Admin',
-        bodyHindi: content.trim(),
+        narrator: excerpt.trim() || t('Published via Admin', 'एडमिन द्वारा प्रकाशित'),
+        bodyHindi: (contentHiInput.trim() || content.trim()),
         bodyRoman: content.trim(),
-        reference: refInput.trim() || 'Published'
+        reference: refInput.trim() || t('Published', 'प्रकाशित')
       };
-      const nextTopics = { ...topicMap, [t.id]: [card, ...(topicMap[t.id] || defaultCards(t))] };
+      const nextTopics = { ...topicMap, [targetTile.id]: [card, ...(topicMap[targetTile.id] || defaultCards(targetTile))] };
       setTopicMap(nextTopics);
-      if (t.id === selTopic.id) setDraftCards(nextTopics[t.id]);
+      if (targetTile.id === selTopic.id) setDraftCards(nextTopics[targetTile.id]);
       const ok = await syncToKV(nextTopics, stories, legalMap);
-      setTitle(''); setExcerpt(''); setContent(''); setRefInput(''); setImgInput('');
-      notify(ok, ok ? `"${t.title}" box mein KV par publish ho gaya` : `"${t.title}" local mein save hua (KV check karein)`);
-      setActiveTopic(t); setView('topic');
+      setTitle(''); setTitleHiInput(''); setExcerpt(''); setExcerptHiInput(''); setContent(''); setContentHiInput(''); setRefInput(''); setImgInput('');
+      notify(
+        ok,
+        ok
+          ? t(`Published to "${targetTile.title}" in KV`, `"${targetTile.titleHi}" बॉक्स में KV पर प्रकाशित हो गया`)
+          : t(`Saved "${targetTile.title}" locally`, `"${targetTile.titleHi}" स्थानीय रूप से सहेजा गया`)
+      );
+      setActiveTopic(targetTile); setView('topic');
       return;
     }
 
@@ -553,10 +587,13 @@ export default function App() {
     const item: StoryItem = {
       id: editStoryId || `st-${Date.now()}`,
       title: title.trim(),
+      titleHi: titleHiInput.trim() || undefined,
       category: postType === 'auto' ? route.category : catInput,
       excerpt: excerpt.trim() || content.trim().slice(0, 140) + '...',
+      excerptHi: excerptHiInput.trim() || undefined,
       content: content.trim(),
-      readTime: `${Math.max(1, Math.ceil(words / 180))} min read`,
+      contentHi: contentHiInput.trim() || undefined,
+      readTime: siteLang === 'hi' ? `${Math.max(1, Math.ceil(words / 180))} मिनट में पढ़ें` : `${Math.max(1, Math.ceil(words / 180))} min read`,
       publishedAt: new Date().toISOString().slice(0, 10),
       status: 'published',
       imageUrl: imgInput || undefined
@@ -566,26 +603,49 @@ export default function App() {
       : [item, ...stories];
     setStories(nextStories);
     const ok = await syncToKV(topicMap, nextStories, legalMap);
-    setEditStoryId(null); setTitle(''); setExcerpt(''); setContent(''); setRefInput(''); setImgInput('');
-    notify(ok, ok ? `"${item.category}" stories mein KV par publish ho gaya` : `"${item.category}" local mein save hua (KV check karein)`);
+    setEditStoryId(null); setTitle(''); setTitleHiInput(''); setExcerpt(''); setExcerptHiInput(''); setContent(''); setContentHiInput(''); setRefInput(''); setImgInput('');
+    notify(
+      ok,
+      ok
+        ? t(`Published under "${item.category}" in KV`, `"${CATEGORY_LABELS[item.category]?.hi || item.category}" में KV पर प्रकाशित हुआ`)
+        : t(`Saved under "${item.category}" locally`, `"${CATEGORY_LABELS[item.category]?.hi || item.category}" स्थानीय रूप से सहेजा गया`)
+    );
   };
+
+  const getStoryTitle = (st: StoryItem) => (siteLang === 'hi' && st.titleHi ? st.titleHi : st.title);
+  const getStoryExcerpt = (st: StoryItem) => (siteLang === 'hi' && st.excerptHi ? st.excerptHi : st.excerpt);
+  const getStoryContent = (st: StoryItem) => (siteLang === 'hi' && st.contentHi ? st.contentHi : st.content);
 
   const q = search.trim().toLowerCase();
   const visibleSections = GRID_SECTIONS.map((sec) => ({
     ...sec,
-    items: q ? sec.items.filter((i) => i.title.toLowerCase().includes(q) || i.section.toLowerCase().includes(q)) : sec.items
+    items: q
+      ? sec.items.filter(
+          (i) =>
+            i.title.toLowerCase().includes(q) ||
+            i.titleHi.toLowerCase().includes(q) ||
+            i.section.toLowerCase().includes(q) ||
+            i.sectionHi.toLowerCase().includes(q)
+        )
+      : sec.items
   })).filter((s) => s.items.length > 0);
 
   const visibleStories = stories.filter((s) => {
     if (savedOnly && !bookmarks.includes(s.id)) return false;
     if (category !== 'All' && s.category !== category) return false;
-    if (q) return s.title.toLowerCase().includes(q) || s.excerpt.toLowerCase().includes(q);
+    if (q) {
+      const hay = `${s.title} ${s.titleHi || ''} ${s.excerpt} ${s.excerptHi || ''}`.toLowerCase();
+      return hay.includes(q);
+    }
     return true;
   });
 
+  const currentLegal = legalMap[legalSlug] || DEFAULT_LEGAL['about-us'];
+  const displayedLegalTitle = siteLang === 'hi' && currentLegal.titleHi ? currentLegal.titleHi : currentLegal.title;
+  const displayedLegalContent = siteLang === 'hi' && currentLegal.contentHi ? currentLegal.contentHi : currentLegal.content;
+
   return (
     <div className={`min-h-screen flex flex-col ${dark ? 'bg-[#121413] text-stone-100' : 'bg-[#FAF8F5] text-stone-900'}`}>
-      <div id="gt_box" className="hidden" />
       {toast && (
         <div className={`fixed top-4 right-4 z-50 px-4 py-2.5 rounded-xl text-xs font-semibold shadow-lg ${toast.ok ? 'bg-emerald-900 text-white' : 'bg-red-700 text-white'}`}>
           {toast.msg}
@@ -600,7 +660,9 @@ export default function App() {
             <div className="flex items-center justify-between pb-3 mb-3 border-b border-stone-200 dark:border-stone-800">
               <div>
                 <p className="font-serif font-bold text-lg text-[#B47B2B]">Ummat-e-Nabi</p>
-                <p className="text-[11px] text-stone-500">Quran Hadees Quotes</p>
+                <p className="text-[11px] text-stone-500">
+                  {t('Quran • Hadees • Duas • Stories', 'क़ुरआन • हदीस • दुआएँ • कहानियाँ')}
+                </p>
               </div>
               <button type="button" onClick={() => setDrawerOpen(false)} className="p-1.5 rounded-lg border border-stone-200 dark:border-stone-700">
                 <X className="w-4 h-4" />
@@ -608,10 +670,18 @@ export default function App() {
             </div>
 
             <div className="flex gap-2 mb-4">
-              <button type="button" onClick={() => setDrawerTab('hinglish')} className={`px-3 py-1 rounded text-xs font-semibold border ${drawerTab === 'hinglish' ? 'bg-[#EA580C] text-white border-[#EA580C]' : 'border-stone-300 dark:border-stone-700'}`}>
-                Hinglish
+              <button
+                type="button"
+                onClick={() => setSiteLang('en')}
+                className={`px-3 py-1 rounded text-xs font-semibold border ${siteLang === 'en' ? 'bg-[#EA580C] text-white border-[#EA580C]' : 'border-stone-300 dark:border-stone-700'}`}
+              >
+                English
               </button>
-              <button type="button" onClick={() => setDrawerTab('hindi')} className={`px-3 py-1 rounded text-xs font-semibold border ${drawerTab === 'hindi' ? 'bg-[#EA580C] text-white border-[#EA580C]' : 'border-stone-300 dark:border-stone-700'}`}>
+              <button
+                type="button"
+                onClick={() => setSiteLang('hi')}
+                className={`px-3 py-1 rounded text-xs font-semibold border ${siteLang === 'hi' ? 'bg-[#EA580C] text-white border-[#EA580C]' : 'border-stone-300 dark:border-stone-700'}`}
+              >
                 हिन्दी
               </button>
             </div>
@@ -619,7 +689,7 @@ export default function App() {
             <div className="space-y-4">
               {MENU_GROUPS.map((g) => (
                 <div key={g.heading}>
-                  <p className="text-xs font-bold text-[#B47B2B] mb-2">{g.heading}</p>
+                  <p className="text-xs font-bold text-[#B47B2B] mb-2">{siteLang === 'hi' ? g.headingHi : g.heading}</p>
                   <div className="grid grid-cols-2 gap-x-2 gap-y-1.5 text-xs">
                     {g.links.map((lk) => (
                       <button
@@ -627,7 +697,7 @@ export default function App() {
                         type="button"
                         onClick={() => {
                           if (lk.topicId) {
-                            const found = allTiles.find((t) => t.id === lk.topicId);
+                            const found = allTiles.find((item) => item.id === lk.topicId);
                             if (found) openTopic(found);
                           } else {
                             setCategory(lk.category || 'All'); setView('home'); setDrawerOpen(false);
@@ -635,7 +705,7 @@ export default function App() {
                         }}
                         className="text-left py-1 hover:text-[#EA580C] truncate"
                       >
-                        {lk.label}
+                        {siteLang === 'hi' ? lk.labelHi : lk.label}
                       </button>
                     ))}
                   </div>
@@ -659,15 +729,24 @@ export default function App() {
           </div>
 
           <div className="flex items-center gap-1.5 sm:gap-2 overflow-x-auto no-scrollbar">
-            <select
-              aria-label="Language"
-              value={worldLang}
-              onChange={(e) => changeWorldLang(e.target.value)}
-              className={`px-2 py-1.5 rounded-lg text-xs border shrink-0 ${dark ? 'bg-stone-900 border-stone-700' : 'bg-white border-stone-200'}`}
-            >
-              {WORLD_LANGS.map((l) => <option key={l.code || 'def'} value={l.code}>{l.label}</option>)}
-            </select>
-            <button type="button" onClick={goHome} className="p-2 rounded-lg border border-stone-200 dark:border-stone-700 shrink-0" title="Home">
+            <div className="inline-flex rounded-lg border border-stone-200 dark:border-stone-700 overflow-hidden shrink-0">
+              <button
+                type="button"
+                onClick={() => setSiteLang('en')}
+                className={`px-2.5 py-1.5 text-xs font-semibold transition ${siteLang === 'en' ? 'bg-[#14532D] text-white' : dark ? 'bg-stone-900 text-stone-300' : 'bg-white text-stone-700'}`}
+              >
+                English
+              </button>
+              <button
+                type="button"
+                onClick={() => setSiteLang('hi')}
+                className={`px-2.5 py-1.5 text-xs font-semibold transition ${siteLang === 'hi' ? 'bg-[#14532D] text-white' : dark ? 'bg-stone-900 text-stone-300' : 'bg-white text-stone-700'}`}
+              >
+                हिन्दी
+              </button>
+            </div>
+
+            <button type="button" onClick={goHome} className="p-2 rounded-lg border border-stone-200 dark:border-stone-700 shrink-0" title={t('Home', 'होम')}>
               <Home className="w-4 h-4" />
             </button>
             <button type="button" onClick={() => { setView('home'); setSavedOnly((p) => !p); }} className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs border border-stone-200 dark:border-stone-700 shrink-0">
@@ -689,7 +768,7 @@ export default function App() {
               <input
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search duas, hadees, stories..."
+                placeholder={t('Search duas, hadees, stories...', 'दुआएँ, हदीस, कहानियाँ खोजें...')}
                 className={`w-full pl-10 pr-8 py-2.5 rounded-xl text-sm border ${dark ? 'bg-stone-900 border-stone-700' : 'bg-white border-stone-200'}`}
               />
               {search && <button type="button" onClick={() => setSearch('')} className="absolute right-2.5 top-1/2 -translate-y-1/2"><X className="w-4 h-4 text-stone-400" /></button>}
@@ -704,7 +783,9 @@ export default function App() {
                 <div className="flex items-center justify-between flex-wrap gap-2 mb-2">
                   <div className="flex items-center gap-2">
                     <Sparkles className="w-4 h-4 text-[#B47B2B] dark:text-amber-400" />
-                    <h2 className="font-serif font-bold text-base sm:text-lg">Noor-e-Islam AI Assistant</h2>
+                    <h2 className="font-serif font-bold text-base sm:text-lg">
+                      {t('Noor-e-Islam AI Assistant', 'नूर-ए-इस्लाम एआई असिस्टेंट')}
+                    </h2>
                   </div>
                   <span className="text-[11px] sm:text-xs font-bold px-3 py-1 rounded-full bg-amber-100 text-amber-900 border border-amber-300 dark:bg-amber-950/70 dark:text-amber-300 dark:border-amber-800">
                     Only 2 Islamic question limit
@@ -712,13 +793,24 @@ export default function App() {
                 </div>
 
                 <p className="text-xs sm:text-sm text-stone-500 dark:text-stone-400 mb-2">
-                  Quran, Hadith, Namaz, Dua aur Islamic baaton ke baare mein sawal poochein. <strong>Only 2 Islamic question limit</strong> lagu hai.
+                  {t(
+                    'Ask questions about Quran, Hadith, Namaz, Dua, and Islamic teachings. ',
+                    'क़ुरआन, हदीस, नमाज़, दुआ और इस्लामी शिक्षाओं से जुड़े सवाल पूछें। '
+                  )}
+                  <strong>Only 2 Islamic question limit</strong>{' '}
+                  {t('applies.', 'लागू है।')}
                 </p>
 
                 <p className={`text-xs font-semibold mb-3 ${isIslamicLimitReached ? 'text-red-600 dark:text-red-400' : 'text-emerald-700 dark:text-emerald-400'}`}>
                   {isIslamicLimitReached
-                    ? `Limit khatam ho gayi — Only 2 Islamic question limit reached (${remainingIslamicQuestions}/${MAX_ISLAMIC_QUESTIONS} left)`
-                    : `Remaining questions: ${remainingIslamicQuestions}/${MAX_ISLAMIC_QUESTIONS} • Only 2 Islamic question limit`}
+                    ? t(
+                        `Limit reached — Only 2 Islamic question limit reached (${remainingIslamicQuestions}/${MAX_ISLAMIC_QUESTIONS} left)`,
+                        `सीमा समाप्त — Only 2 Islamic question limit reached (${remainingIslamicQuestions}/${MAX_ISLAMIC_QUESTIONS} शेष)`
+                      )
+                    : t(
+                        `Remaining questions: ${remainingIslamicQuestions}/${MAX_ISLAMIC_QUESTIONS} • Only 2 Islamic question limit`,
+                        `बाकी सवाल: ${remainingIslamicQuestions}/${MAX_ISLAMIC_QUESTIONS} • Only 2 Islamic question limit`
+                      )}
                 </p>
 
                 <form onSubmit={handleAskIslamicAI} className="space-y-3">
@@ -729,8 +821,8 @@ export default function App() {
                     onChange={(e) => setIslamicQuestion(e.target.value)}
                     placeholder={
                       isIslamicLimitReached
-                        ? 'Only 2 Islamic question limit khatam ho chuki hai.'
-                        : 'Apna Islamic sawal yahan likhein...'
+                        ? t('Only 2 Islamic question limit has been reached.', 'Only 2 Islamic question limit समाप्त हो चुकी है।')
+                        : t('Write your Islamic question here...', 'अपना इस्लामी सवाल यहाँ लिखें...')
                     }
                     className={`w-full px-3.5 py-2.5 rounded-xl text-sm border resize-none disabled:opacity-60 disabled:cursor-not-allowed ${dark ? 'bg-stone-900 border-stone-700' : 'bg-[#FAF8F5] border-stone-200'}`}
                   />
@@ -744,10 +836,10 @@ export default function App() {
                       <Send className="w-3.5 h-3.5" />
                       <span>
                         {isIslamicLimitReached
-                          ? 'Limit Khatam (Only 2 Islamic question limit)'
+                          ? t('Limit Reached (Only 2 Islamic question limit)', 'सीमा समाप्त (Only 2 Islamic question limit)')
                           : islamicLoading
-                          ? 'Jawab aa raha hai...'
-                          : 'Sawal Poochein'}
+                          ? t('Getting answer...', 'जवाब आ रहा है...')
+                          : t('Ask Question', 'सवाल पूछें')}
                       </span>
                     </button>
                     <span className="text-[11px] text-stone-500 dark:text-stone-400 font-medium">
@@ -770,7 +862,7 @@ export default function App() {
                   <section key={sec.title}>
                     <h2 className="font-bold text-sm sm:text-base mb-3 flex items-center gap-1.5">
                       <Sparkles className="w-4 h-4 text-[#B47B2B]" />
-                      <span>{sec.title}</span>
+                      <span>{siteLang === 'hi' ? sec.titleHi : sec.title}</span>
                     </h2>
                     <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 gap-2.5 sm:gap-3">
                       {sec.items.map((tile) => (
@@ -783,7 +875,9 @@ export default function App() {
                           <div className={`w-10 h-10 rounded-xl flex items-center justify-center ${dark ? 'bg-amber-950/50' : 'bg-[#FBF5E8]'}`}>
                             {renderIcon(tile.iconKey)}
                           </div>
-                          <span className="text-[11px] sm:text-xs font-medium leading-tight line-clamp-2">{tile.title}</span>
+                          <span className="text-[11px] sm:text-xs font-medium leading-tight line-clamp-2">
+                            {siteLang === 'hi' ? tile.titleHi : tile.title}
+                          </span>
                         </button>
                       ))}
                     </div>
@@ -800,7 +894,7 @@ export default function App() {
                   onClick={() => { setSavedOnly(false); setCategory(c); }}
                   className={`px-3.5 py-1.5 rounded-full text-xs font-medium whitespace-nowrap border ${category === c && !savedOnly ? 'bg-[#14532D] text-white border-[#14532D]' : dark ? 'bg-stone-900 border-stone-800' : 'bg-white border-stone-200'}`}
                 >
-                  {c}
+                  {siteLang === 'hi' ? (CATEGORY_LABELS[c]?.hi || c) : (CATEGORY_LABELS[c]?.en || c)}
                 </button>
               ))}
             </div>
@@ -813,10 +907,12 @@ export default function App() {
                   className={`cursor-pointer rounded-2xl p-5 border flex flex-col justify-between transition hover:-translate-y-0.5 ${dark ? 'bg-[#171a18] border-stone-800' : 'bg-white border-stone-200'}`}
                 >
                   <div>
-                    {st.imageUrl && <img src={st.imageUrl} alt={st.title} className="w-full h-36 object-cover rounded-xl mb-3" />}
-                    <span className="inline-block text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300 mb-2">{st.category}</span>
-                    <h3 className="font-serif font-bold text-lg mb-1.5">{st.title}</h3>
-                    <p className="text-xs sm:text-sm text-stone-500 dark:text-stone-400 line-clamp-3 mb-4">{st.excerpt}</p>
+                    {st.imageUrl && <img src={st.imageUrl} alt={getStoryTitle(st)} className="w-full h-36 object-cover rounded-xl mb-3" />}
+                    <span className="inline-block text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300 mb-2">
+                      {siteLang === 'hi' ? (CATEGORY_LABELS[st.category]?.hi || st.category) : (CATEGORY_LABELS[st.category]?.en || st.category)}
+                    </span>
+                    <h3 className="font-serif font-bold text-lg mb-1.5">{getStoryTitle(st)}</h3>
+                    <p className="text-xs sm:text-sm text-stone-500 dark:text-stone-400 line-clamp-3 mb-4">{getStoryExcerpt(st)}</p>
                   </div>
                   <div className="pt-3 border-t border-stone-100 dark:border-stone-800 flex items-center justify-between text-xs text-stone-500">
                     <span className="inline-flex items-center gap-1"><Clock className="w-3.5 h-3.5" />{st.readTime}</span>
@@ -841,23 +937,25 @@ export default function App() {
           <div className="max-w-3xl mx-auto">
             <div className="flex items-center justify-between gap-2 mb-5 flex-wrap">
               <button type="button" onClick={goHome} className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-medium border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900">
-                <ArrowLeft className="w-4 h-4" /><span>Back</span>
+                <ArrowLeft className="w-4 h-4" /><span>{t('Back', 'वापस')}</span>
               </button>
               <div className="flex gap-2">
                 <button type="button" onClick={() => setScriptLang('hindi')} className={`px-3 py-1.5 rounded-lg text-xs font-semibold border ${scriptLang === 'hindi' ? 'bg-[#EA580C] text-white border-[#EA580C]' : 'bg-white dark:bg-stone-900 border-stone-300 dark:border-stone-700'}`}>
-                  हिन्दी में हदीस
+                  हिन्दी
                 </button>
                 <button type="button" onClick={() => setScriptLang('roman')} className={`px-3 py-1.5 rounded-lg text-xs font-semibold border ${scriptLang === 'roman' ? 'bg-[#EA580C] text-white border-[#EA580C]' : 'bg-white dark:bg-stone-900 border-stone-300 dark:border-stone-700'}`}>
-                  ROMAN URDU
+                  ENGLISH / ROMAN
                 </button>
               </div>
             </div>
 
-            <h1 className="font-serif text-2xl sm:text-3xl font-bold mb-5">{activeTopic.title}</h1>
+            <h1 className="font-serif text-2xl sm:text-3xl font-bold mb-5">
+              {siteLang === 'hi' ? activeTopic.titleHi : activeTopic.title}
+            </h1>
             <div className="space-y-5">
               {(topicMap[activeTopic.id] || defaultCards(activeTopic)).length === 0 ? (
                 <div className={`rounded-2xl p-6 border text-center text-sm text-stone-500 ${dark ? 'bg-[#171a18] border-stone-800' : 'bg-white border-stone-200'}`}>
-                  Is box mein abhi koi post nahi hai. Admin se publish karein.
+                  {t('No posts in this box yet. Publish from Admin.', 'इस बॉक्स में अभी कोई पोस्ट नहीं है। एडमिन से प्रकाशित करें।')}
                 </div>
               ) : (
                 (topicMap[activeTopic.id] || defaultCards(activeTopic)).map((c) => (
@@ -882,21 +980,23 @@ export default function App() {
           <div className="max-w-3xl mx-auto">
             <div className="flex items-center justify-between mb-5">
               <button type="button" onClick={goHome} className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-medium border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900">
-                <ArrowLeft className="w-4 h-4" /><span>Back</span>
+                <ArrowLeft className="w-4 h-4" /><span>{t('Back', 'वापस')}</span>
               </button>
               <button
                 type="button"
-                onClick={() => navigator.share?.({ title: currentStory.title, text: currentStory.excerpt, url: location.href }).catch(() => {})}
+                onClick={() => navigator.share?.({ title: getStoryTitle(currentStory), text: getStoryExcerpt(currentStory), url: location.href }).catch(() => {})}
                 className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-medium border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900"
               >
-                <Share2 className="w-4 h-4" /><span>Share</span>
+                <Share2 className="w-4 h-4" /><span>{t('Share', 'शेयर करें')}</span>
               </button>
             </div>
             <article className={`rounded-2xl p-6 sm:p-8 border ${dark ? 'bg-[#171a18] border-stone-800' : 'bg-white border-stone-200'}`}>
-              <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">{currentStory.category}</span>
-              <h1 className="font-serif text-2xl sm:text-3xl font-bold mt-3 mb-4">{currentStory.title}</h1>
-              {currentStory.imageUrl && <img src={currentStory.imageUrl} alt={currentStory.title} className="w-full max-h-80 object-cover rounded-xl mb-5" />}
-              <div className="space-y-4 text-sm sm:text-base leading-relaxed whitespace-pre-line">{currentStory.content}</div>
+              <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
+                {siteLang === 'hi' ? (CATEGORY_LABELS[currentStory.category]?.hi || currentStory.category) : (CATEGORY_LABELS[currentStory.category]?.en || currentStory.category)}
+              </span>
+              <h1 className="font-serif text-2xl sm:text-3xl font-bold mt-3 mb-4">{getStoryTitle(currentStory)}</h1>
+              {currentStory.imageUrl && <img src={currentStory.imageUrl} alt={getStoryTitle(currentStory)} className="w-full max-h-80 object-cover rounded-xl mb-5" />}
+              <div className="space-y-4 text-sm sm:text-base leading-relaxed whitespace-pre-line">{getStoryContent(currentStory)}</div>
             </article>
           </div>
         )}
@@ -904,11 +1004,11 @@ export default function App() {
         {view === 'legal' && (
           <div className="max-w-3xl mx-auto">
             <button type="button" onClick={goHome} className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-medium border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 mb-5">
-              <ArrowLeft className="w-4 h-4" /><span>Back</span>
+              <ArrowLeft className="w-4 h-4" /><span>{t('Back', 'वापस')}</span>
             </button>
             <div className={`rounded-2xl p-6 sm:p-8 border ${dark ? 'bg-[#171a18] border-stone-800' : 'bg-white border-stone-200'}`}>
-              <h1 className="font-serif text-2xl font-bold mb-4">{legalMap[legalSlug]?.title}</h1>
-              <p className="text-sm sm:text-base leading-relaxed whitespace-pre-line">{legalMap[legalSlug]?.content}</p>
+              <h1 className="font-serif text-2xl font-bold mb-4">{displayedLegalTitle}</h1>
+              <p className="text-sm sm:text-base leading-relaxed whitespace-pre-line">{displayedLegalContent}</p>
             </div>
           </div>
         )}
@@ -917,44 +1017,50 @@ export default function App() {
           <div className="max-w-4xl mx-auto">
             <div className="flex items-center justify-between mb-5">
               <button type="button" onClick={goHome} className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-medium border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900">
-                <ArrowLeft className="w-4 h-4" /><span>Home</span>
+                <ArrowLeft className="w-4 h-4" /><span>{t('Home', 'होम')}</span>
               </button>
               {adminUnlocked && (
                 <button type="button" onClick={() => { setAdminUnlocked(false); sessionStorage.removeItem('is_admin'); setView('home'); }} className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-medium border border-red-300 text-red-600">
-                  <LogOut className="w-4 h-4" /><span>Lock</span>
+                  <LogOut className="w-4 h-4" /><span>{t('Lock', 'लॉक')}</span>
                 </button>
               )}
             </div>
 
             {!adminUnlocked ? (
-              <form onSubmit={(e) => { e.preventDefault(); if (passInput.length >= 4) { setAdminUnlocked(true); sessionStorage.setItem('is_admin', '1'); setPassInput(''); } else notify(false, 'Password daalein'); }} className={`max-w-sm mx-auto rounded-2xl p-6 border space-y-4 ${dark ? 'bg-[#171a18] border-stone-800' : 'bg-white border-stone-200'}`}>
-                <div className="flex items-center gap-2 font-serif font-bold text-xl"><Shield className="w-5 h-5 text-[#14532D]" /><span>Admin Login</span></div>
-                <input type="password" value={passInput} onChange={(e) => setPassInput(e.target.value)} placeholder="Admin password" className="w-full px-3.5 py-2.5 rounded-xl text-sm border border-stone-300 dark:border-stone-700 bg-transparent" />
-                <button type="submit" className="w-full py-2.5 rounded-xl text-sm font-semibold bg-[#14532D] text-white">Unlock</button>
+              <form onSubmit={(e) => { e.preventDefault(); if (passInput.length >= 4) { setAdminUnlocked(true); sessionStorage.setItem('is_admin', '1'); setPassInput(''); } else notify(false, t('Enter password', 'पासवर्ड डालें')); }} className={`max-w-sm mx-auto rounded-2xl p-6 border space-y-4 ${dark ? 'bg-[#171a18] border-stone-800' : 'bg-white border-stone-200'}`}>
+                <div className="flex items-center gap-2 font-serif font-bold text-xl"><Shield className="w-5 h-5 text-[#14532D]" /><span>{t('Admin Login', 'एडमिन लॉगिन')}</span></div>
+                <input type="password" value={passInput} onChange={(e) => setPassInput(e.target.value)} placeholder={t('Admin password', 'एडमिन पासवर्ड')} className="w-full px-3.5 py-2.5 rounded-xl text-sm border border-stone-300 dark:border-stone-700 bg-transparent" />
+                <button type="submit" className="w-full py-2.5 rounded-xl text-sm font-semibold bg-[#14532D] text-white">{t('Unlock', 'अनलॉक')}</button>
               </form>
             ) : (
               <div>
                 <div className="flex gap-2 mb-5 flex-wrap">
-                  {(['publish', 'stories', 'topics', 'legal'] as const).map((t) => (
-                    <button key={t} type="button" onClick={() => setAdminTab(t)} className={`px-4 py-2 rounded-xl text-xs font-semibold border capitalize ${adminTab === t ? 'bg-[#14532D] text-white border-[#14532D]' : dark ? 'bg-stone-900 border-stone-800' : 'bg-white border-stone-200'}`}>
-                      {t === 'publish' ? 'Auto Publish' : t === 'stories' ? `Stories (${stories.length})` : t === 'topics' ? 'Topics & Duas' : 'Policies'}
+                  {(['publish', 'stories', 'topics', 'legal'] as const).map((tabKey) => (
+                    <button key={tabKey} type="button" onClick={() => setAdminTab(tabKey)} className={`px-4 py-2 rounded-xl text-xs font-semibold border capitalize ${adminTab === tabKey ? 'bg-[#14532D] text-white border-[#14532D]' : dark ? 'bg-stone-900 border-stone-800' : 'bg-white border-stone-200'}`}>
+                      {tabKey === 'publish'
+                        ? t('Auto Publish', 'ऑटो पब्लिश')
+                        : tabKey === 'stories'
+                        ? `${t('Stories', 'कहानियाँ')} (${stories.length})`
+                        : tabKey === 'topics'
+                        ? t('Topics & Duas', 'विषय और दुआएँ')
+                        : t('Policies', 'नीतियाँ')}
                     </button>
                   ))}
                 </div>
 
                 {adminTab === 'publish' && (
                   <form onSubmit={handlePublish} className={`rounded-2xl p-6 border space-y-4 ${dark ? 'bg-[#171a18] border-stone-800' : 'bg-white border-stone-200'}`}>
-                    <h2 className="font-serif text-xl font-bold">Publish Anything (Home Ke Box Ke Hisaab Se)</h2>
+                    <h2 className="font-serif text-xl font-bold">{t('Publish Content (English & Hindi)', 'सामग्री प्रकाशित करें (अंग्रेज़ी और हिन्दी)')}</h2>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       <select
                         value={publishTargetBox}
                         onChange={(e) => setPublishTargetBox(e.target.value)}
                         className={`px-3 py-2 rounded-xl text-sm border border-stone-300 dark:border-stone-700 ${dark ? 'bg-stone-900 text-stone-100' : 'bg-white text-stone-900'}`}
                       >
-                        <option value="auto-box">Auto Detect Box (Khud Chune)</option>
+                        <option value="auto-box">{t('Auto Detect Box', 'ऑटो बॉक्स चुनें')}</option>
                         {GRID_SECTIONS.map((sec) => (
-                          <optgroup key={sec.title} label={sec.title}>
-                            {sec.items.map((it) => <option key={it.id} value={it.id}>{it.title}</option>)}
+                          <optgroup key={sec.title} label={siteLang === 'hi' ? sec.titleHi : sec.title}>
+                            {sec.items.map((it) => <option key={it.id} value={it.id}>{siteLang === 'hi' ? it.titleHi : it.title}</option>)}
                           </optgroup>
                         ))}
                       </select>
@@ -963,11 +1069,11 @@ export default function App() {
                         onChange={(e) => setPostType(e.target.value as PostType)}
                         className={`px-3 py-2 rounded-xl text-sm border border-stone-300 dark:border-stone-700 ${dark ? 'bg-stone-900 text-stone-100' : 'bg-white text-stone-900'}`}
                       >
-                        <option value="auto">Auto Detect</option>
-                        <option value="dua">Dua</option>
-                        <option value="hadees">Hadees</option>
-                        <option value="quote">Quote</option>
-                        <option value="story">Story</option>
+                        <option value="auto">{t('Auto Detect', 'ऑटो पहचान')}</option>
+                        <option value="dua">{t('Dua', 'दुआ')}</option>
+                        <option value="hadees">{t('Hadees', 'हदीस')}</option>
+                        <option value="quote">{t('Quote', 'अक़वाल')}</option>
+                        <option value="story">{t('Story', 'कहानी')}</option>
                       </select>
                     </div>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -976,21 +1082,30 @@ export default function App() {
                         onChange={(e) => setCatInput(e.target.value)}
                         className={`px-3 py-2 rounded-xl text-sm border border-stone-300 dark:border-stone-700 ${dark ? 'bg-stone-900 text-stone-100' : 'bg-white text-stone-900'}`}
                       >
-                        {CATEGORIES.filter((c) => c !== 'All').map((c) => <option key={c} value={c}>{c}</option>)}
+                        {CATEGORIES.filter((c) => c !== 'All').map((c) => (
+                          <option key={c} value={c}>{siteLang === 'hi' ? (CATEGORY_LABELS[c]?.hi || c) : (CATEGORY_LABELS[c]?.en || c)}</option>
+                        ))}
                       </select>
-                      <input value={refInput} onChange={(e) => setRefInput(e.target.value)} placeholder="Hawala (e.g. Bukhari)" className="px-3 py-2 rounded-xl text-sm border border-stone-300 dark:border-stone-700 bg-transparent" />
+                      <input value={refInput} onChange={(e) => setRefInput(e.target.value)} placeholder={t('Reference (e.g. Bukhari)', 'हवाला (जैसे बुख़ारी)')} className="px-3 py-2 rounded-xl text-sm border border-stone-300 dark:border-stone-700 bg-transparent" />
                     </div>
-                    <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Title / Heading" className="w-full px-3.5 py-2.5 rounded-xl text-sm border border-stone-300 dark:border-stone-700 bg-transparent" />
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder={t('Title (English)', 'शीर्षक (अंग्रेज़ी)')} className="w-full px-3.5 py-2.5 rounded-xl text-sm border border-stone-300 dark:border-stone-700 bg-transparent" />
+                      <input value={titleHiInput} onChange={(e) => setTitleHiInput(e.target.value)} placeholder={t('Title (Hindi - optional)', 'शीर्षक (हिन्दी में)')} className="w-full px-3.5 py-2.5 rounded-xl text-sm border border-stone-300 dark:border-stone-700 bg-transparent" />
+                    </div>
                     <div className="flex gap-2 flex-col sm:flex-row">
                       <label className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-medium border border-stone-300 dark:border-stone-700 cursor-pointer shrink-0">
-                        <ImagePlus className="w-4 h-4" /><span>Photo</span><input type="file" accept="image/*" onChange={onImagePick} className="hidden" />
+                        <ImagePlus className="w-4 h-4" /><span>{t('Photo', 'फ़ोटो')}</span><input type="file" accept="image/*" onChange={onImagePick} className="hidden" />
                       </label>
-                      <input value={imgInput} onChange={(e) => setImgInput(e.target.value)} placeholder="Image URL (optional)" className="flex-1 px-3.5 py-2 rounded-xl text-sm border border-stone-300 dark:border-stone-700 bg-transparent" />
+                      <input value={imgInput} onChange={(e) => setImgInput(e.target.value)} placeholder={t('Image URL (optional)', 'इमेज URL (वैकल्पिक)')} className="flex-1 px-3.5 py-2 rounded-xl text-sm border border-stone-300 dark:border-stone-700 bg-transparent" />
                     </div>
-                    <input value={excerpt} onChange={(e) => setExcerpt(e.target.value)} placeholder="Short summary (optional)" className="w-full px-3.5 py-2.5 rounded-xl text-sm border border-stone-300 dark:border-stone-700 bg-transparent" />
-                    <textarea rows={8} value={content} onChange={(e) => setContent(e.target.value)} placeholder="Story, Quote, Dua ya Hadees likhein..." className="w-full px-3.5 py-2.5 rounded-xl text-sm border border-stone-300 dark:border-stone-700 bg-transparent" />
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <input value={excerpt} onChange={(e) => setExcerpt(e.target.value)} placeholder={t('Short summary (English)', 'संक्षिप्त विवरण (अंग्रेज़ी)')} className="w-full px-3.5 py-2.5 rounded-xl text-sm border border-stone-300 dark:border-stone-700 bg-transparent" />
+                      <input value={excerptHiInput} onChange={(e) => setExcerptHiInput(e.target.value)} placeholder={t('Short summary (Hindi)', 'संक्षिप्त विवरण (हिन्दी में)')} className="w-full px-3.5 py-2.5 rounded-xl text-sm border border-stone-300 dark:border-stone-700 bg-transparent" />
+                    </div>
+                    <textarea rows={6} value={content} onChange={(e) => setContent(e.target.value)} placeholder={t('Full content (English)...', 'पूरी सामग्री (अंग्रेज़ी)...')} className="w-full px-3.5 py-2.5 rounded-xl text-sm border border-stone-300 dark:border-stone-700 bg-transparent" />
+                    <textarea rows={6} value={contentHiInput} onChange={(e) => setContentHiInput(e.target.value)} placeholder={t('Full content (Hindi)...', 'पूरी सामग्री (हिन्दी में)...')} className="w-full px-3.5 py-2.5 rounded-xl text-sm border border-stone-300 dark:border-stone-700 bg-transparent" />
                     <button type="submit" className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-semibold bg-[#14532D] text-white">
-                      <Send className="w-4 h-4" /><span>{editStoryId ? 'Update' : 'Publish'}</span>
+                      <Send className="w-4 h-4" /><span>{editStoryId ? t('Update', 'अपडेट करें') : t('Publish', 'प्रकाशित करें')}</span>
                     </button>
                   </form>
                 )}
@@ -1000,18 +1115,37 @@ export default function App() {
                     {stories.map((s) => (
                       <div key={s.id} className={`rounded-2xl p-4 border flex items-center justify-between gap-3 ${dark ? 'bg-[#171a18] border-stone-800' : 'bg-white border-stone-200'}`}>
                         <div className="min-w-0">
-                          <span className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">{s.category}</span>
-                          <p className="font-serif font-bold truncate">{s.title}</p>
+                          <span className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">
+                            {siteLang === 'hi' ? (CATEGORY_LABELS[s.category]?.hi || s.category) : (CATEGORY_LABELS[s.category]?.en || s.category)}
+                          </span>
+                          <p className="font-serif font-bold truncate">{getStoryTitle(s)}</p>
                         </div>
                         <div className="flex gap-2 shrink-0">
-                          <button type="button" onClick={() => { setEditStoryId(s.id); setTitle(s.title); setCatInput(s.category); setExcerpt(s.excerpt); setContent(s.content); setImgInput(s.imageUrl || ''); setAdminTab('publish'); }} className="p-2 rounded-lg border border-stone-300 dark:border-stone-700"><Edit3 className="w-4 h-4" /></button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setEditStoryId(s.id);
+                              setTitle(s.title);
+                              setTitleHiInput(s.titleHi || '');
+                              setCatInput(s.category);
+                              setExcerpt(s.excerpt);
+                              setExcerptHiInput(s.excerptHi || '');
+                              setContent(s.content);
+                              setContentHiInput(s.contentHi || '');
+                              setImgInput(s.imageUrl || '');
+                              setAdminTab('publish');
+                            }}
+                            className="p-2 rounded-lg border border-stone-300 dark:border-stone-700"
+                          >
+                            <Edit3 className="w-4 h-4" />
+                          </button>
                           <button
                             type="button"
                             onClick={async () => {
                               const nextStories = stories.filter((x) => x.id !== s.id);
                               setStories(nextStories);
                               const ok = await syncToKV(topicMap, nextStories, legalMap);
-                              notify(ok, ok ? 'Story KV se delete ho gayi' : 'Story local se delete hui');
+                              notify(ok, ok ? t('Deleted from KV', 'KV से हटाया गया') : t('Deleted locally', 'स्थानीय रूप से हटाया गया'));
                             }}
                             className="p-2 rounded-lg border border-red-300 text-red-600"
                           >
@@ -1030,7 +1164,7 @@ export default function App() {
                       const nextTopics = { ...topicMap, [selTopic.id]: draftCards };
                       setTopicMap(nextTopics);
                       const ok = await syncToKV(nextTopics, stories, legalMap);
-                      notify(ok, ok ? `"${selTopic.title}" KV par save ho gaya` : `"${selTopic.title}" local mein save hua`);
+                      notify(ok, ok ? t('Saved topic in KV', 'विषय KV पर सहेजा गया') : t('Saved topic locally', 'विषय स्थानीय रूप से सहेजा गया'));
                     }}
                     className={`rounded-2xl p-6 border space-y-5 ${dark ? 'bg-[#171a18] border-stone-800' : 'bg-white border-stone-200'}`}
                   >
@@ -1039,14 +1173,14 @@ export default function App() {
                       onChange={(e) => {
                         const nextId = e.target.value;
                         setSelTopicId(nextId);
-                        const t = allTiles.find((x) => x.id === nextId) || allTiles[0];
-                        setDraftCards(topicMap[nextId] || defaultCards(t));
+                        const item = allTiles.find((x) => x.id === nextId) || allTiles[0];
+                        setDraftCards(topicMap[nextId] || defaultCards(item));
                       }}
                       className={`w-full px-3.5 py-2.5 rounded-xl text-sm border border-stone-300 dark:border-stone-700 ${dark ? 'bg-stone-900 text-stone-100' : 'bg-white text-stone-900'}`}
                     >
                       {GRID_SECTIONS.map((sec) => (
-                        <optgroup key={sec.title} label={sec.title}>
-                          {sec.items.map((it) => <option key={it.id} value={it.id}>{it.title}</option>)}
+                        <optgroup key={sec.title} label={siteLang === 'hi' ? sec.titleHi : sec.title}>
+                          {sec.items.map((it) => <option key={it.id} value={it.id}>{siteLang === 'hi' ? it.titleHi : it.title}</option>)}
                         </optgroup>
                       ))}
                     </select>
@@ -1055,13 +1189,13 @@ export default function App() {
                       <div key={c.id} className="rounded-xl p-4 border border-stone-200 dark:border-stone-800 space-y-3">
                         <input value={c.heading} onChange={(e) => setDraftCards((p) => p.map((x, i) => i === idx ? { ...x, heading: e.target.value } : x))} placeholder="Heading" className="w-full px-3 py-2 rounded-lg text-sm border border-stone-300 dark:border-stone-700 bg-transparent" />
                         <textarea rows={3} value={c.bodyHindi} onChange={(e) => setDraftCards((p) => p.map((x, i) => i === idx ? { ...x, bodyHindi: e.target.value } : x))} placeholder="Hindi text" className="w-full px-3 py-2 rounded-lg text-sm border border-stone-300 dark:border-stone-700 bg-transparent" />
-                        <textarea rows={3} value={c.bodyRoman} onChange={(e) => setDraftCards((p) => p.map((x, i) => i === idx ? { ...x, bodyRoman: e.target.value } : x))} placeholder="Roman Urdu text" className="w-full px-3 py-2 rounded-lg text-sm border border-stone-300 dark:border-stone-700 bg-transparent" />
-                        <input value={c.reference} onChange={(e) => setDraftCards((p) => p.map((x, i) => i === idx ? { ...x, reference: e.target.value } : x))} placeholder="Hawala / Reference" className="w-full px-3 py-2 rounded-lg text-sm border border-stone-300 dark:border-stone-700 bg-transparent" />
+                        <textarea rows={3} value={c.bodyRoman} onChange={(e) => setDraftCards((p) => p.map((x, i) => i === idx ? { ...x, bodyRoman: e.target.value } : x))} placeholder="English / Roman text" className="w-full px-3 py-2 rounded-lg text-sm border border-stone-300 dark:border-stone-700 bg-transparent" />
+                        <input value={c.reference} onChange={(e) => setDraftCards((p) => p.map((x, i) => i === idx ? { ...x, reference: e.target.value } : x))} placeholder="Reference" className="w-full px-3 py-2 rounded-lg text-sm border border-stone-300 dark:border-stone-700 bg-transparent" />
                       </div>
                     ))}
 
                     <button type="submit" className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-semibold bg-[#14532D] text-white">
-                      <Save className="w-4 h-4" /><span>Save Topic</span>
+                      <Save className="w-4 h-4" /><span>{t('Save Topic', 'विषय सहेजें')}</span>
                     </button>
                   </form>
                 )}
@@ -1070,10 +1204,15 @@ export default function App() {
                   <form
                     onSubmit={async (e) => {
                       e.preventDefault();
-                      const nextLegal = { ...legalMap, [legalSlug]: { title: editLegalTitle, content: editLegalBody } };
+                      const prev = legalMap[legalSlug] || DEFAULT_LEGAL[legalSlug];
+                      const updatedEntry =
+                        siteLang === 'hi'
+                          ? { ...prev, titleHi: editLegalTitle, contentHi: editLegalBody }
+                          : { ...prev, title: editLegalTitle, content: editLegalBody };
+                      const nextLegal = { ...legalMap, [legalSlug]: updatedEntry };
                       setLegalMap(nextLegal);
                       const ok = await syncToKV(topicMap, stories, nextLegal);
-                      notify(ok, ok ? 'Policy KV par save ho gayi' : 'Policy local mein save hui');
+                      notify(ok, ok ? t('Saved policy in KV', 'नीति KV पर सहेजी गई') : t('Saved policy locally', 'नीति स्थानीय रूप से सहेजी गई'));
                     }}
                     className={`rounded-2xl p-6 border space-y-4 ${dark ? 'bg-[#171a18] border-stone-800' : 'bg-white border-stone-200'}`}
                   >
@@ -1082,17 +1221,22 @@ export default function App() {
                       onChange={(e) => {
                         const sl = e.target.value;
                         setLegalSlug(sl);
-                        setEditLegalTitle(legalMap[sl]?.title || '');
-                        setEditLegalBody(legalMap[sl]?.content || '');
+                        const entry = legalMap[sl] || DEFAULT_LEGAL[sl];
+                        setEditLegalTitle(siteLang === 'hi' && entry?.titleHi ? entry.titleHi : (entry?.title || ''));
+                        setEditLegalBody(siteLang === 'hi' && entry?.contentHi ? entry.contentHi : (entry?.content || ''));
                       }}
                       className={`w-full px-3.5 py-2.5 rounded-xl text-sm border border-stone-300 dark:border-stone-700 ${dark ? 'bg-stone-900 text-stone-100' : 'bg-white text-stone-900'}`}
                     >
-                      {Object.keys(DEFAULT_LEGAL).map((k) => <option key={k} value={k}>{k}</option>)}
+                      {Object.keys(DEFAULT_LEGAL).map((k) => (
+                        <option key={k} value={k}>
+                          {siteLang === 'hi' ? DEFAULT_LEGAL[k].titleHi : DEFAULT_LEGAL[k].title}
+                        </option>
+                      ))}
                     </select>
                     <input value={editLegalTitle} onChange={(e) => setEditLegalTitle(e.target.value)} className="w-full px-3.5 py-2.5 rounded-xl text-sm border border-stone-300 dark:border-stone-700 bg-transparent" />
                     <textarea rows={8} value={editLegalBody} onChange={(e) => setEditLegalBody(e.target.value)} className="w-full px-3.5 py-2.5 rounded-xl text-sm border border-stone-300 dark:border-stone-700 bg-transparent" />
                     <button type="submit" className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-semibold bg-[#14532D] text-white">
-                      <Save className="w-4 h-4" /><span>Save Policy</span>
+                      <Save className="w-4 h-4" /><span>{t('Save Policy', 'नीति सहेजें')}</span>
                     </button>
                   </form>
                 )}
@@ -1104,14 +1248,29 @@ export default function App() {
 
       <footer className={`border-t mt-10 py-6 px-4 text-xs ${dark ? 'border-stone-800 text-stone-400' : 'border-stone-200 text-stone-600'}`}>
         <div className="max-w-6xl mx-auto flex flex-wrap items-center justify-between gap-4">
-          <span>Ummat-e-Nabi — Quran, Hadees, Duas &amp; Stories</span>
+          <span>
+            {t('Ummat-e-Nabi — Quran, Hadees, Duas & Stories', 'उम्मत-ए-नबी — क़ुरआन, हदीस, दुआएँ और कहानियाँ')}
+          </span>
           <div className="flex flex-wrap gap-4">
             {Object.keys(DEFAULT_LEGAL).map((sl) => (
-              <button key={sl} type="button" onClick={() => { setLegalSlug(sl); setView('legal'); }} className="hover:underline capitalize">
-                {sl.replace(/-/g, ' ')}
+              <button
+                key={sl}
+                type="button"
+                onClick={() => {
+                  setLegalSlug(sl);
+                  const entry = legalMap[sl] || DEFAULT_LEGAL[sl];
+                  setEditLegalTitle(siteLang === 'hi' && entry?.titleHi ? entry.titleHi : (entry?.title || ''));
+                  setEditLegalBody(siteLang === 'hi' && entry?.contentHi ? entry.contentHi : (entry?.content || ''));
+                  setView('legal');
+                }}
+                className="hover:underline"
+              >
+                {siteLang === 'hi' ? DEFAULT_LEGAL[sl].titleHi : DEFAULT_LEGAL[sl].title}
               </button>
             ))}
-            <button type="button" onClick={() => setView('admin')} className="font-semibold text-emerald-700 dark:text-emerald-400">Admin</button>
+            <button type="button" onClick={() => setView('admin')} className="font-semibold text-emerald-700 dark:text-emerald-400">
+              {t('Admin', 'एडमिन')}
+            </button>
           </div>
         </div>
       </footer>
