@@ -41,6 +41,7 @@ interface TopicCard {
 type PostType = 'auto' | 'story' | 'quote' | 'dua' | 'hadees';
 
 const WORKER_API_URL = 'https://YOUR-WORKER-SUBDOMAIN.workers.dev/api/islamic-ask';
+
 const MAX_ISLAMIC_QUESTIONS = 2;
 const ISLAMIC_Q_STORAGE_KEY = 'noor_e_islam_q_count_v1';
 
